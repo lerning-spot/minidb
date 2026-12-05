@@ -126,7 +126,7 @@ impl TableInfo {
     /// The last statistics built by `ANALYZE`, if any.
     pub fn stats(&self) -> Option<&TableStats> {
         // @stage 12 solution begin
-            todo!("stage 12: build table statistics and equi-depth histograms")
+        self.stats.as_ref()
         // @stage 12 solution end
     }
 }
@@ -248,7 +248,9 @@ impl Catalog {
     /// Store freshly built statistics for a table.
     pub fn set_stats(&mut self, table: TableId, stats: TableStats) -> Result<()> {
         // @stage 12 solution begin
-            todo!("stage 12: build table statistics and equi-depth histograms")
+        let info = self.tables.get_mut(&table).ok_or(Error::NotFound)?;
+        info.stats = Some(stats);
+        Ok(())
         // @stage 12 solution end
     }
 }

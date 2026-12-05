@@ -216,7 +216,7 @@ impl HeapFile {
     /// The number of pages the heap spans, including retired ones.
     pub(crate) fn page_count(&self) -> usize {
         // @stage 12 solution begin
-            todo!("stage 12: build table statistics and equi-depth histograms")
+        self.free_space.borrow().pages.len()
         // @stage 12 solution end
     }
 
