@@ -25,14 +25,20 @@ impl Insert {
     /// Insert the child's tuples into `table`.
     pub fn new(table: TableId, child: Box<dyn Executor>) -> Self {
         // @stage 10 solution begin
-            todo!("stage 10: external-sort and hash-aggregate a stream")
+        Insert {
+            table,
+            child,
+            inserted: 0,
+            heap: None,
+            schema: None,
+        }
         // @stage 10 solution end
     }
 
     /// How many rows this operator has inserted.
     pub fn inserted(&self) -> usize {
         // @stage 10 solution begin
-            todo!("stage 10: external-sort and hash-aggregate a stream")
+        self.inserted
         // @stage 10 solution end
     }
 }
@@ -41,19 +47,39 @@ impl Insert {
 impl Executor for Insert {
     fn open(&mut self, ctx: &ExecCtx) -> Result<()> {
         // @stage 10 solution begin
-            todo!("stage 10: external-sort and hash-aggregate a stream")
+        let info = ctx
+.catalog()
+.borrow()
+.table_by_id(self.table)
+.cloned()
+.ok_or(Error::NotFound)?;
+        let source: Rc<dyn PageSource> = ctx.pool().clone();
+        self.heap = Some(HeapFile::open(source, info.root_page())?);
+        self.schema = Some(info.schema().clone());
+        self.inserted = 0;
+        self.child.open(ctx)
         // @stage 10 solution end
     }
 
     fn next(&mut self, ctx: &ExecCtx) -> Result<Option<Tuple>> {
         // @stage 10 solution begin
-            todo!("stage 10: external-sort and hash-aggregate a stream")
+        let heap = self.heap.as_ref().ok_or(Error::NotFound)?;
+        let schema = self.schema.as_ref().ok_or(Error::NotFound)?;
+        while let Some(tuple) = self.child.next(ctx)? {
+            let bytes = tuple.encode(schema)?;
+            heap.insert(ctx.access(), &bytes)?;
+            self.inserted += 1;
+        }
+        Ok(None)
         // @stage 10 solution end
     }
 
     fn close(&mut self, ctx: &ExecCtx) -> Result<()> {
         // @stage 10 solution begin
-            todo!("stage 10: external-sort and hash-aggregate a stream")
+        self.child.close(ctx)?;
+        self.heap = None;
+        self.schema = None;
+        Ok(())
         // @stage 10 solution end
     }
 }
@@ -73,14 +99,20 @@ impl Delete {
     /// Delete the child's tuples from `table`.
     pub fn new(table: TableId, child: Box<dyn Executor>) -> Self {
         // @stage 10 solution begin
-            todo!("stage 10: external-sort and hash-aggregate a stream")
+        Delete {
+            table,
+            child,
+            deleted: 0,
+            heap: None,
+            schema: None,
+        }
         // @stage 10 solution end
     }
 
     /// How many rows this operator has deleted.
     pub fn deleted(&self) -> usize {
         // @stage 10 solution begin
-            todo!("stage 10: external-sort and hash-aggregate a stream")
+        self.deleted
         // @stage 10 solution end
     }
 }
@@ -89,19 +121,50 @@ impl Delete {
 impl Executor for Delete {
     fn open(&mut self, ctx: &ExecCtx) -> Result<()> {
         // @stage 10 solution begin
-            todo!("stage 10: external-sort and hash-aggregate a stream")
+        let info = ctx
+.catalog()
+.borrow()
+.table_by_id(self.table)
+.cloned()
+.ok_or(Error::NotFound)?;
+        let source: Rc<dyn PageSource> = ctx.pool().clone();
+        self.heap = Some(HeapFile::open(source, info.root_page())?);
+        self.schema = Some(info.schema().clone());
+        self.deleted = 0;
+        self.child.open(ctx)
         // @stage 10 solution end
     }
 
     fn next(&mut self, ctx: &ExecCtx) -> Result<Option<Tuple>> {
         // @stage 10 solution begin
-            todo!("stage 10: external-sort and hash-aggregate a stream")
+        let heap = self.heap.as_ref().ok_or(Error::NotFound)?;
+        let schema = self.schema.as_ref().ok_or(Error::NotFound)?;
+        while let Some(tuple) = self.child.next(ctx)? {
+            let wanted = tuple.encode(schema)?;
+            let mut target = None;
+            for item in heap.scan(ctx.access())? {
+                let (rid, bytes) = item?;
+                if bytes == wanted {
+                    target = Some(rid);
+                    break;
+                }
+            }
+            if let Some(rid) = target {
+                if heap.delete(ctx.access(), rid)? {
+                    self.deleted += 1;
+                }
+            }
+        }
+        Ok(None)
         // @stage 10 solution end
     }
 
     fn close(&mut self, ctx: &ExecCtx) -> Result<()> {
         // @stage 10 solution begin
-            todo!("stage 10: external-sort and hash-aggregate a stream")
+        self.child.close(ctx)?;
+        self.heap = None;
+        self.schema = None;
+        Ok(())
         // @stage 10 solution end
     }
 }

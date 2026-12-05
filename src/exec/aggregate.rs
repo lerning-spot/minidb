@@ -69,7 +69,14 @@ impl HashAggregate {
         aggregates: Vec<AggregateExpr>,
     ) -> Self {
         // @stage 10 solution begin
-            todo!("stage 10: external-sort and hash-aggregate a stream")
+        HashAggregate {
+            child,
+            group_by,
+            aggregates,
+            groups: Vec::new(),
+            position: 0,
+            opened: false,
+        }
         // @stage 10 solution end
     }
 }
@@ -78,19 +85,82 @@ impl HashAggregate {
 impl Executor for HashAggregate {
     fn open(&mut self, ctx: &ExecCtx) -> Result<()> {
         // @stage 10 solution begin
-            todo!("stage 10: external-sort and hash-aggregate a stream")
+        self.child.open(ctx)?;
+        self.groups.clear();
+        let mut index: BTreeMap<Vec<u8>, usize> = BTreeMap::new();
+        // SQL aggregate without GROUP BY over an empty input still emits one
+        // row (COUNT 0); seed that group now.
+        if self.group_by.is_empty() {
+            self.groups.push(Group {
+                values: Vec::new(),
+                states: self.new_states(),
+            });
+            index.insert(Vec::new(), 0);
+        }
+        while let Some(tuple) = self.child.next(ctx)? {
+            let mut key = Vec::new();
+            let mut values = Vec::with_capacity(self.group_by.len());
+            for column in &self.group_by {
+                let value = tuple.values.get(*column).ok_or_else(|| {
+                    Error::Invalid(format!("group column {column} is outside the tuple"))
+                })?;
+                key.extend_from_slice(&crate::exec::value_key(value));
+                values.push(value.clone());
+            }
+            let position = match index.get(&key) {
+                Some(position) => *position,
+                None => {
+                    let position = self.groups.len();
+                    index.insert(key, position);
+                    self.groups.push(Group {
+                        values,
+                        states: self.new_states(),
+                    });
+                    position
+                }
+            };
+            for (accumulator, aggregate) in self.groups[position]
+.states
+.iter_mut()
+.zip(&self.aggregates)
+            {
+                accumulate(accumulator, aggregate, &tuple)?;
+            }
+        }
+        self.child.close(ctx)?;
+        self.position = 0;
+        self.opened = true;
+        Ok(())
         // @stage 10 solution end
     }
 
     fn next(&mut self, ctx: &ExecCtx) -> Result<Option<Tuple>> {
         // @stage 10 solution begin
-            todo!("stage 10: external-sort and hash-aggregate a stream")
+        let _ = ctx;
+        if !self.opened {
+            return Err(Error::Invalid(
+                "the aggregate must be opened before next".to_string(),
+            ));
+        }
+        let Some(group) = self.groups.get(self.position) else {
+            return Ok(None);
+        };
+        let mut values = group.values.clone();
+        for accumulator in &group.states {
+            values.push(accumulator.finish());
+        }
+        self.position += 1;
+        Ok(Some(Tuple::new(values)))
         // @stage 10 solution end
     }
 
     fn close(&mut self, ctx: &ExecCtx) -> Result<()> {
         // @stage 10 solution begin
-            todo!("stage 10: external-sort and hash-aggregate a stream")
+        let _ = ctx;
+        self.groups.clear();
+        self.position = 0;
+        self.opened = false;
+        Ok(())
         // @stage 10 solution end
     }
 }

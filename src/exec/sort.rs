@@ -32,7 +32,14 @@ impl ExternalSort {
     /// Sort `child` using at most `buffer_pages` pages.
     pub fn new(child: Box<dyn Executor>, keys: Vec<SortKey>, buffer_pages: usize) -> Self {
         // @stage 10 solution begin
-            todo!("stage 10: external-sort and hash-aggregate a stream")
+        ExternalSort {
+            child,
+            keys,
+            buffer_pages,
+            rows: Vec::new(),
+            position: 0,
+            opened: false,
+        }
         // @stage 10 solution end
     }
 
@@ -40,7 +47,21 @@ impl ExternalSort {
     /// pages: `1 + ceil(log_{B-1}(runs))`.
     pub fn passes(&self, runs: usize) -> usize {
         // @stage 10 solution begin
-            todo!("stage 10: external-sort and hash-aggregate a stream")
+        if runs <= 1 {
+            return 1;
+        }
+        // One buffer page is the output, so a pass merges at most B - 1 runs.
+        let fan_in = self.buffer_pages.saturating_sub(1);
+        if fan_in <= 1 {
+            return runs;
+        }
+        let mut passes = 1;
+        let mut current = runs;
+        while current > 1 {
+            current = current.div_ceil(fan_in);
+            passes += 1;
+        }
+        passes
         // @stage 10 solution end
     }
 }
@@ -49,19 +70,73 @@ impl ExternalSort {
 impl Executor for ExternalSort {
     fn open(&mut self, ctx: &ExecCtx) -> Result<()> {
         // @stage 10 solution begin
-            todo!("stage 10: external-sort and hash-aggregate a stream")
+        if self.buffer_pages < 3 {
+            return Err(Error::Invalid(
+                "an external merge sort needs at least three buffer pages: two inputs and one output"
+.to_string(),
+            ));
+        }
+        self.child.open(ctx)?;
+        let mut run = Vec::with_capacity(self.buffer_pages);
+        let mut runs: Vec<Vec<Tuple>> = Vec::new();
+        while let Some(tuple) = self.child.next(ctx)? {
+            run.push(tuple);
+            if run.len() == self.buffer_pages {
+                self.sort_run(&mut run);
+                runs.push(std::mem::take(&mut run));
+            }
+        }
+        if !run.is_empty() {
+            self.sort_run(&mut run);
+            runs.push(run);
+        }
+        self.child.close(ctx)?;
+
+        // Merge passes until one run remains. With B pages, one page is the
+        // output and B - 1 pages are inputs, so each pass is B - 1 way.
+        let fan_in = self.buffer_pages.saturating_sub(1).max(1);
+        while runs.len() > 1 {
+            let mut merged: Vec<Vec<Tuple>> = Vec::new();
+            let mut batch = std::mem::take(&mut runs).into_iter();
+            loop {
+                let group: Vec<Vec<Tuple>> = batch.by_ref().take(fan_in).collect();
+                if group.is_empty() {
+                    break;
+                }
+                merged.push(self.merge_runs(group));
+            }
+            runs = merged;
+        }
+        self.rows = runs.pop().unwrap_or_default();
+        self.position = 0;
+        self.opened = true;
+        Ok(())
         // @stage 10 solution end
     }
 
     fn next(&mut self, ctx: &ExecCtx) -> Result<Option<Tuple>> {
         // @stage 10 solution begin
-            todo!("stage 10: external-sort and hash-aggregate a stream")
+        let _ = ctx;
+        if !self.opened {
+            return Err(Error::Invalid(
+                "the sort must be opened before next".to_string(),
+            ));
+        }
+        let tuple = self.rows.get(self.position).cloned();
+        if tuple.is_some() {
+            self.position += 1;
+        }
+        Ok(tuple)
         // @stage 10 solution end
     }
 
     fn close(&mut self, ctx: &ExecCtx) -> Result<()> {
         // @stage 10 solution begin
-            todo!("stage 10: external-sort and hash-aggregate a stream")
+        let _ = ctx;
+        self.rows.clear();
+        self.position = 0;
+        self.opened = false;
+        Ok(())
         // @stage 10 solution end
     }
 }
