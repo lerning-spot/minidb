@@ -26,7 +26,15 @@ impl SortMergeJoin {
         right_key: usize,
     ) -> Self {
         // @stage 11 solution begin
-            todo!("stage 11: join two inputs with five algorithms")
+        SortMergeJoin {
+            left,
+            right,
+            left_key,
+            right_key,
+            rows: Vec::new(),
+            position: 0,
+            opened: false,
+        }
         // @stage 11 solution end
     }
 }
@@ -35,19 +43,72 @@ impl SortMergeJoin {
 impl Executor for SortMergeJoin {
     fn open(&mut self, ctx: &ExecCtx) -> Result<()> {
         // @stage 11 solution begin
-            todo!("stage 11: join two inputs with five algorithms")
+        self.left.open(ctx)?;
+        let mut left = Vec::new();
+        while let Some(tuple) = self.left.next(ctx)? {
+            left.push(tuple);
+        }
+        self.left.close(ctx)?;
+        self.right.open(ctx)?;
+        let mut right = Vec::new();
+        while let Some(tuple) = self.right.next(ctx)? {
+            right.push(tuple);
+        }
+        self.right.close(ctx)?;
+
+        left.sort_by(|a, b| self.compare_on(a, b, self.left_key));
+        right.sort_by(|a, b| self.compare_on(a, b, self.right_key));
+
+        self.rows.clear();
+        let mut i = 0;
+        let mut j = 0;
+        while i < left.len() && j < right.len() {
+            let order = self.compare_keys(&left[i], &right[j]);
+            match order {
+                std::cmp::Ordering::Less => i += 1,
+                std::cmp::Ordering::Greater => j += 1,
+                std::cmp::Ordering::Equal => {
+                    let left_end = equal_run(&left, i, self.left_key);
+                    let right_end = equal_run(&right, j, self.right_key);
+                    for left_tuple in &left[i..left_end] {
+                        for right_tuple in &right[j..right_end] {
+                            self.rows.push(crate::exec::joined(left_tuple, right_tuple));
+                        }
+                    }
+                    i = left_end;
+                    j = right_end;
+                }
+            }
+        }
+        self.position = 0;
+        self.opened = true;
+        Ok(())
         // @stage 11 solution end
     }
 
     fn next(&mut self, ctx: &ExecCtx) -> Result<Option<Tuple>> {
         // @stage 11 solution begin
-            todo!("stage 11: join two inputs with five algorithms")
+        let _ = ctx;
+        if !self.opened {
+            return Err(Error::Invalid(
+                "the sort-merge join must be opened before next".to_string(),
+            ));
+        }
+        let tuple = self.rows.get(self.position).cloned();
+        if tuple.is_some() {
+            self.position += 1;
+        }
+        Ok(tuple)
         // @stage 11 solution end
     }
 
     fn close(&mut self, ctx: &ExecCtx) -> Result<()> {
         // @stage 11 solution begin
-            todo!("stage 11: join two inputs with five algorithms")
+        let _ = ctx;
+        self.rows.clear();
+        self.position = 0;
+        self.opened = false;
+        Ok(())
         // @stage 11 solution end
     }
 }
