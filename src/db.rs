@@ -158,7 +158,116 @@ impl Database {
     /// [`Lexer`]: crate::sql::lexer::Lexer
     pub fn execute(&self, sql: &str) -> Result<Vec<Tuple>> {
         // @stage 19 solution begin
-            todo!("stage 19: parse, bind, optimize and execute one SQL statement")
+        // The transaction covers the whole pipeline: Begin lands before the
+        // front end runs, and every later failure aborts.
+        let txn = self.begin()?;
+        let log = self.log.get_or_init(|| Rc::new(LogManager::new()));
+        let mut last_lsn = match log.append(LogRecord::Begin { txn, prev: 0 }) {
+            Ok(lsn) => lsn,
+            Err(error) => {
+                let _ = self.abort(txn);
+                return Err(error);
+            }
+        };
+        // Before-images of the heap a writing statement touches, plus the
+        // heap's root page. The error branch turns the differences into
+        // Update records and lets undo restore them.
+        let mut before: std::collections::BTreeMap<PageId, [u8; PAGE_SIZE]> =
+            std::collections::BTreeMap::new();
+        let mut target = None;
+        let outcome = (|| -> Result<Vec<Tuple>> {
+            // Parse the text into a statement, then bind its names through the
+            // catalog: table ids, column positions, literal types.
+            let mut parser = Parser::new(sql)?;
+            let statement = parser.parse_statement()?;
+            let bound = Binder::new(Rc::clone(&self.catalog)).bind(&statement)?;
+            // Rewrite the bound plan and choose the physical operators.
+            let rewritten = pushdown(bound);
+            let physical = build(&rewritten, &self.catalog.borrow())?;
+            let existing = self.pool.borrow().as_ref().map(Rc::clone);
+            let pool = match existing {
+                Some(pool) => pool,
+                None => {
+                    let pool = Rc::new(BufferPool::new(self.disk.clone(), 64)?);
+                    *self.pool.borrow_mut() = Some(Rc::clone(&pool));
+                    pool
+                }
+            };
+            pool.set_log_manager(Rc::clone(log));
+            target = write_target(&statement, &self.catalog.borrow());
+            if let Some(root) = target {
+                before = heap_snapshot(&pool, root)?;
+            }
+            let ctx = ExecCtx::new(Rc::clone(&pool), Rc::clone(&self.catalog))
+.with_transaction(txn)
+.with_log(Rc::clone(log));
+            let mut executor = physical.execute(&ctx)?;
+            executor.open(&ctx)?;
+            let mut rows = Vec::new();
+            while let Some(tuple) = executor.next(&ctx)? {
+                rows.push(tuple);
+            }
+            executor.close(&ctx)?;
+            if let Some(root) = target {
+                for (page_id, prior, after) in changed_pages(&pool, root, &before)? {
+                    last_lsn = log.append(LogRecord::Update {
+                        txn,
+                        prev: last_lsn,
+                        page_id,
+                        before: prior,
+                        after,
+                    })?;
+                }
+            }
+            let commit_lsn = log.append(LogRecord::Commit {
+                txn,
+                prev: last_lsn,
+            })?;
+            log.flush(commit_lsn)?;
+            Ok(rows)
+        })();
+        match outcome {
+            Ok(rows) => {
+                self.commit(txn)?;
+                Ok(rows)
+            }
+            Err(error) => {
+                // Log the changes the statement already made so undo can
+                // restore each page's before image as a CLR, then append
+                // Abort — every failure after Begin leaves the log a chain
+                // the stage-18 analysis can read.
+                let pool = self.pool.borrow().as_ref().map(Rc::clone);
+                if let (Some(root), Some(pool)) = (target, pool.as_deref()) {
+                    if let Ok(changed) = changed_pages(pool, root, &before) {
+                        for (page_id, prior, after) in changed {
+                            match log.append(LogRecord::Update {
+                                txn,
+                                prev: last_lsn,
+                                page_id,
+                                before: prior,
+                                after,
+                            }) {
+                                Ok(lsn) => last_lsn = lsn,
+                                Err(_) => break,
+                            }
+                        }
+                    }
+                }
+                if let Ok(lsn) = log.append(LogRecord::Abort {
+                    txn,
+                    prev: last_lsn,
+                }) {
+                    let _ = log.flush(lsn);
+                }
+                if let Some(pool) = pool.as_deref() {
+                    let records = log.records();
+                    let analysis = aries::analysis(&records, None);
+                    let _ = aries::undo(pool, &records, &analysis, log);
+                }
+                let _ = self.abort(txn);
+                Err(error)
+            }
+        }
         // @stage 19 solution end
     }
 }
@@ -166,7 +275,12 @@ impl Database {
 /// The heap root a statement writes to: `None` for a read.
 fn write_target(statement: &Statement, catalog: &Catalog) -> Option<PageId> {
     // @stage 19 solution begin
-        todo!("stage 19: parse, bind, optimize and execute one SQL statement")
+    let name = match statement {
+        Statement::Insert(insert) => &insert.table,
+        Statement::Delete(delete) => &delete.table,
+        Statement::Select(_) => return None,
+    };
+    catalog.table(name).map(TableInfo::root_page)
     // @stage 19 solution end
 }
 
@@ -175,7 +289,22 @@ fn write_target(statement: &Statement, catalog: &Catalog) -> Option<PageId> {
 /// chain errors instead of looping.
 fn heap_pages(pool: &BufferPool, root: PageId) -> Result<Vec<PageId>> {
     // @stage 19 solution begin
-        todo!("stage 19: parse, bind, optimize and execute one SQL statement")
+    let mut pages = Vec::new();
+    let limit = pool.page_count()?.saturating_add(1) as usize;
+    let mut current = Some(root);
+    while let Some(page_id) = current {
+        if pages.len() > limit {
+            return Err(crate::error::Error::Corrupt(
+                "the heap page chain does not end".to_string(),
+            ));
+        }
+        let guard = pool.fetch(page_id)?;
+        let next = SlottedPage::from_bytes(*guard.data()).next_page();
+        drop(guard);
+        pages.push(page_id);
+        current = next;
+    }
+    Ok(pages)
     // @stage 19 solution end
 }
 
@@ -185,7 +314,11 @@ fn heap_snapshot(
     root: PageId,
 ) -> Result<std::collections::BTreeMap<PageId, [u8; PAGE_SIZE]>> {
     // @stage 19 solution begin
-        todo!("stage 19: parse, bind, optimize and execute one SQL statement")
+    let mut before = std::collections::BTreeMap::new();
+    for page_id in heap_pages(pool, root)? {
+        before.insert(page_id, *pool.fetch(page_id)?.data());
+    }
+    Ok(before)
     // @stage 19 solution end
 }
 
@@ -201,6 +334,17 @@ fn changed_pages(
     before: &std::collections::BTreeMap<PageId, [u8; PAGE_SIZE]>,
 ) -> Result<Vec<PageChange>> {
     // @stage 19 solution begin
-        todo!("stage 19: parse, bind, optimize and execute one SQL statement")
+    let mut changed = Vec::new();
+    for page_id in heap_pages(pool, root)? {
+        let after = *pool.fetch(page_id)?.data();
+        let prior = before
+.get(&page_id)
+.copied()
+.unwrap_or_else(|| *SlottedPage::new().as_bytes());
+        if after != prior {
+            changed.push((page_id, prior.to_vec(), after.to_vec()));
+        }
+    }
+    Ok(changed)
     // @stage 19 solution end
 }
