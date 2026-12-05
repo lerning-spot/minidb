@@ -1,0 +1,29 @@
+enum minidb::error::Error { Io(std::io::Error), Corrupt(String), NotFound, Full, Invalid(String), TypeMismatch { expected: String, found: String, }, DuplicateKey, Transaction(String), Deadlock(Vec<u64>), NotSupported(String) }
+enum minidb::types::DataType { Boolean, Integer, Real, Text }
+enum minidb::types::Value { Null, Boolean(bool), Integer(i64), Real(f64), Text(String) }
+impl From<std::io::Error> for minidb::error::Error
+impl std::error::Error for minidb::error::Error
+impl std::fmt::Display for minidb::error::Error
+method minidb::error::Error::fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result
+method minidb::error::Error::from(error: std::io::Error) -> Self
+method minidb::tuple::Tuple::decode(schema: &Schema, bytes: &[u8]) -> Result<Tuple>
+method minidb::tuple::Tuple::encode(&self, schema: &Schema) -> Result<Vec<u8>>
+method minidb::tuple::Tuple::new(values: Vec<Value>) -> Self
+method minidb::types::Column::new(name: &str, data_type: DataType, nullable: bool) -> Self
+method minidb::types::DataType::fixed_width(self) -> Option<usize>
+method minidb::types::Schema::column(&self, name: &str) -> Option<usize>
+method minidb::types::Schema::is_empty(&self) -> bool
+method minidb::types::Schema::len(&self) -> usize
+method minidb::types::Schema::new(columns: Vec<Column>) -> Self
+method minidb::types::Value::data_type(&self) -> Option<DataType>
+method minidb::types::Value::is_null(&self) -> bool
+mod minidb::error
+mod minidb::tuple
+mod minidb::types
+struct minidb::tuple::Tuple { values: Vec<Value> }
+struct minidb::types::Column { name: String, data_type: DataType, nullable: bool }
+struct minidb::types::Schema { columns: Vec<Column> }
+type minidb::error::Result<T> = std::result::Result<T, Error>;
+use error::{Error, Result}
+use tuple::Tuple
+use types::{Column, DataType, Schema, Value}

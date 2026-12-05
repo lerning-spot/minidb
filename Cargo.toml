@@ -1,0 +1,18 @@
+# Cumulative teaching crate for the DBMS track.
+#
+# Std only: a run-time dependency would put a network-dependent build between a
+# learner and lesson 1. The test harness has no dev-dependencies, so it builds
+# its temporary directories by hand.
+[package]
+name = "minidb"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.85"
+license = "MIT OR Apache-2.0"
+description = "Cumulative teaching crate for the DBMS track"
+publish = false
+
+[dependencies]
+
+# Standalone: the tree ships outside the reference crate.
+[workspace]

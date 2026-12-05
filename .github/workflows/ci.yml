@@ -1,0 +1,47 @@
+# Generated for the companion repository. A solved stage tag runs the full
+# test suite; a learner skeleton branch runs its own stage test and expects the
+# `todo!()` failure.
+name: CI
+
+on:
+  push:
+    tags:
+      - 'stage-*'
+    branches:
+      - 'skeleton/stage-*'
+
+permissions:
+  contents: read
+
+jobs:
+  cargo-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust 1.100.1
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: '1.100.1'
+
+      - name: Test a solved stage tag
+        if: startsWith(github.ref, 'refs/tags/stage-')
+        run: cargo test
+
+      - name: The skeleton's own stage tests must fail on todo!()
+        if: startsWith(github.ref, 'refs/heads/skeleton/stage-')
+        shell: bash
+        run: |
+          stage="${GITHUB_REF_NAME#skeleton/stage-}"
+          test_file="$(ls tests/stage_"${stage}"_*.rs)"
+          test_name="$(basename "${test_file}" .rs)"
+          if output="$(cargo test --test "${test_name}" 2>&1)"; then
+            echo "::error::skeleton stage ${stage} passed without an implementation"
+            exit 1
+          fi
+          if ! grep -q 'not yet implemented' <<<"${output}"; then
+            echo "::error::skeleton stage ${stage} failed for a reason other than todo!()"
+            echo "${output}"
+            exit 1
+          fi
+          echo "skeleton stage ${stage} is red on todo!() as expected"
