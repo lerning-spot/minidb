@@ -48,7 +48,12 @@ impl IndexInfo {
     /// Build an index description.
     pub fn new(name: &str, table: TableId, column: usize, root_page: PageId) -> Self {
         // @stage 06 solution begin
-            todo!("stage 06: hash keys into bucket pages")
+        IndexInfo {
+            name: name.to_string(),
+            table,
+            column,
+            root_page,
+        }
         // @stage 06 solution end
     }
 }
@@ -113,7 +118,7 @@ impl TableInfo {
     /// The indexes defined on the table.
     pub fn indexes(&self) -> &[IndexInfo] {
         // @stage 06 solution begin
-            todo!("stage 06: hash keys into bucket pages")
+        &self.indexes
         // @stage 06 solution end
     }
 
@@ -208,7 +213,22 @@ impl Catalog {
         root_page: PageId,
     ) -> Result<()> {
         // @stage 06 solution begin
-            todo!("stage 06: hash keys into bucket pages")
+        let info = self.tables.get_mut(&table).ok_or(Error::NotFound)?;
+        if column >= info.schema.len() {
+            return Err(Error::Invalid(format!(
+                "column {column} is outside the schema of table {:?}",
+                info.name
+            )));
+        }
+        if info.indexes.iter().any(|index| index.name == name) {
+            return Err(Error::Invalid(format!(
+                "table {:?} already has an index named {name:?}",
+                info.name
+            )));
+        }
+        info.indexes
+.push(IndexInfo::new(name, table, column, root_page));
+        Ok(())
         // @stage 06 solution end
     }
 
@@ -216,7 +236,11 @@ impl Catalog {
     /// Look an index up by table and name.
     pub fn index(&self, table: TableId, name: &str) -> Option<&IndexInfo> {
         // @stage 06 solution begin
-            todo!("stage 06: hash keys into bucket pages")
+        self.tables
+.get(&table)?
+.indexes
+.iter()
+.find(|index| index.name == name)
         // @stage 06 solution end
     }
 

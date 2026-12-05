@@ -44,14 +44,33 @@ impl HashIndex {
     /// by one bit; [`HashIndex::bucket_count`] reports the rounded size.
     pub fn new(source: Rc<dyn PageSource>, bucket_count: usize) -> Result<Self> {
         // @stage 06 solution begin
-            todo!("stage 06: hash keys into bucket pages")
+        if bucket_count == 0 {
+            return Err(Error::Invalid(
+                "a hash index needs at least one bucket".to_string(),
+            ));
+        }
+        let bucket_count = bucket_count.next_power_of_two();
+        let global_depth = bucket_count.trailing_zeros() as u8;
+        let mut directory = Vec::with_capacity(bucket_count);
+        for _ in 0..bucket_count {
+            let page_id = source.allocate()?;
+            let mut page = new_bucket_page(global_depth);
+            write_page(source.as_ref(), page_id, &mut page)?;
+            directory.push(page_id);
+        }
+        Ok(HashIndex {
+            source,
+            directory,
+            bucket_count,
+            global_depth,
+        })
         // @stage 06 solution end
     }
 
     /// The number of buckets in the directory.
     pub fn bucket_count(&self) -> usize {
         // @stage 06 solution begin
-            todo!("stage 06: hash keys into bucket pages")
+        self.bucket_count
         // @stage 06 solution end
     }
 
@@ -62,7 +81,13 @@ impl HashIndex {
     /// overflow page pushes the figure above 1.0 — that is the signal to split.
     pub fn load_factor(&self) -> f64 {
         // @stage 06 solution begin
-            todo!("stage 06: hash keys into bucket pages")
+        let entries = self.total_entries().unwrap_or(0);
+        let capacity = self.bucket_count
+            * ((PAGE_SIZE - HASH_HEADER_SIZE) / (HASH_ENTRY_OVERHEAD + HASH_ASSUMED_KEY));
+        if capacity == 0 {
+            return 0.0;
+        }
+        entries as f64 / capacity as f64
         // @stage 06 solution end
     }
 
@@ -164,19 +189,76 @@ impl HashIndex {
 impl Index for HashIndex {
     fn insert(&mut self, key: &[u8], rid: RecordId) -> Result<()> {
         // @stage 06 solution begin
-            todo!("stage 06: hash keys into bucket pages")
+        validate_key(key)?;
+        let index = self.bucket_of(key);
+        let first = self.directory[index];
+        let chain = self.chain(first)?;
+
+        // First free slot in the chain wins.
+        for (page_id, mut page) in chain {
+            if entry_fits(&page, key.len()) {
+                append_entry(&mut page, key, rid)?;
+                self.write_bucket(page_id, &mut page)?;
+                return Ok(());
+            }
+        }
+
+        // The whole chain is full. Collect it plus the new entry and split.
+        let mut entries = self.chain_entries(first)?;
+        entries.push((key.to_vec(), rid));
+        let depth = local_depth(&self.read_bucket(first)?);
+        let bit = 1u64 << depth;
+        let same_side = entries
+.iter()
+.all(|(entry, _)| hash_key(entry) & bit == (hash_key(key) & bit));
+        if same_side {
+            // Duplicate keys all hash to the same side: a split cannot help.
+            // Chain an overflow page instead and keep the directory unchanged.
+            write_chain(self.source.as_ref(), first, depth, &entries, None)?;
+            return Ok(());
+        }
+        if depth >= self.global_depth {
+            self.double_directory();
+        }
+        self.split_bucket(first, depth, entries)?;
+        Ok(())
         // @stage 06 solution end
     }
 
     fn get(&self, key: &[u8]) -> Result<Vec<RecordId>> {
         // @stage 06 solution begin
-            todo!("stage 06: hash keys into bucket pages")
+        let index = self.bucket_of(key);
+        let first = self.directory[index];
+        let mut rids = Vec::new();
+        for (_, page) in self.chain(first)? {
+            for (stored, rid) in page_entries(&page)? {
+                if stored == key {
+                    rids.push(rid);
+                }
+            }
+        }
+        Ok(rids)
         // @stage 06 solution end
     }
 
     fn remove(&mut self, key: &[u8], rid: RecordId) -> Result<bool> {
         // @stage 06 solution begin
-            todo!("stage 06: hash keys into bucket pages")
+        let index = self.bucket_of(key);
+        let first = self.directory[index];
+        for (page_id, mut page) in self.chain(first)? {
+            let mut entries = page_entries(&page)?;
+            let Some(position) = entries
+.iter()
+.position(|(stored, stored_rid)| stored == key && *stored_rid == rid)
+            else {
+                continue;
+            };
+            entries.remove(position);
+            write_entries(&mut page, &entries)?;
+            self.write_bucket(page_id, &mut page)?;
+            return Ok(true);
+        }
+        Ok(false)
         // @stage 06 solution end
     }
 }
