@@ -1,0 +1,126 @@
+# Machine-readable stage map for the crate.
+#
+# One [[stage]] table per stage 1–19, in stage order. Fields:
+#   number  the stage number; also the NN in `// @stage NN` and `api/stage-NN.txt`
+#   lesson  the lesson id that teaches and hands off to the stage
+#   test    the integration-test file stem in `tests/`
+#   hint    the one-line hint used by `scripts/make_skeleton.py` when it
+#           replaces a stage's solution regions with `todo!()`
+#
+# The authoritative API surface is the `// @stage NN` markers in `src/**`; the
+# authoritative exercise regions are `// @stage NN solution begin` … `// @stage
+# NN solution end`. This file only names the stages and their lessons.
+
+[[stage]]
+number = 1
+lesson = "dbms-records"
+test = "stage_01_records"
+hint = "stage 01: encode and decode a typed tuple"
+
+[[stage]]
+number = 2
+lesson = "dbms-slotted-pages"
+test = "stage_02_slotted_pages"
+hint = "stage 02: lay out a slotted page and keep RIDs stable under compaction"
+
+[[stage]]
+number = 3
+lesson = "dbms-heap-files"
+test = "stage_03_heap_files"
+hint = "stage 03: read pages from disk, heap them, and record them in the catalog"
+
+[[stage]]
+number = 4
+lesson = "dbms-buffer-pool"
+test = "stage_04_buffer_pool"
+hint = "stage 04: fetch pages into frames and unpin them safely"
+
+[[stage]]
+number = 5
+lesson = "dbms-eviction"
+test = "stage_05_eviction"
+hint = "stage 05: add LRU and 2Q and choose a victim"
+
+[[stage]]
+number = 6
+lesson = "dbms-hash-index"
+test = "stage_06_hash_index"
+hint = "stage 06: hash keys into bucket pages"
+
+[[stage]]
+number = 7
+lesson = "dbms-btree-lookup"
+test = "stage_07_btree_lookup"
+hint = "stage 07: walk a B+ tree from root to leaf and follow the leaf chain"
+
+[[stage]]
+number = 8
+lesson = "dbms-btree-insert"
+test = "stage_08_btree_insert"
+hint = "stage 08: insert into a B+ tree and split full nodes"
+
+[[stage]]
+number = 9
+lesson = "dbms-iterators"
+test = "stage_09_iterators"
+hint = "stage 09: open, pull and close operators as iterators"
+
+[[stage]]
+number = 10
+lesson = "dbms-sort-aggregate"
+test = "stage_10_sort_aggregate"
+hint = "stage 10: external-sort and hash-aggregate a stream"
+
+[[stage]]
+number = 11
+lesson = "dbms-joins"
+test = "stage_11_joins"
+hint = "stage 11: join two inputs with five algorithms"
+
+[[stage]]
+number = 12
+lesson = "dbms-statistics"
+test = "stage_12_statistics"
+hint = "stage 12: build table statistics and equi-depth histograms"
+
+[[stage]]
+number = 13
+lesson = "dbms-access-paths"
+test = "stage_13_access_paths"
+hint = "stage 13: rewrite a logical plan and choose an access path"
+
+[[stage]]
+number = 14
+lesson = "dbms-join-order"
+test = "stage_14_join_order"
+hint = "stage 14: cost plans and run the join-order dynamic program"
+
+[[stage]]
+number = 15
+lesson = "dbms-locking"
+test = "stage_15_locking"
+hint = "stage 15: manage transactions, locks and deadlocks"
+
+[[stage]]
+number = 16
+lesson = "dbms-mvcc"
+test = "stage_16_mvcc"
+hint = "stage 16: keep versions and read a consistent snapshot"
+
+[[stage]]
+number = 17
+lesson = "dbms-wal"
+test = "stage_17_wal"
+hint = "stage 17: append and flush log records before page writes"
+
+[[stage]]
+number = 18
+lesson = "dbms-aries"
+test = "stage_18_aries"
+hint = "stage 18: analyse, redo and undo with ARIES"
+
+[[stage]]
+number = 19
+lesson = "dbms-capstone"
+test = "stage_19_capstone"
+hint = "stage 19: parse, bind, optimize and execute one SQL statement"

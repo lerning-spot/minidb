@@ -1,0 +1,8 @@
+# One pinned stable channel for the DBMS track's reference crate. CI reads
+# the same version from `.github/workflows/ci.yml`; change both together.
+# `rust-version` in Cargo.toml records the language floor (edition 2021), not
+# the toolchain in use.
+[toolchain]
+channel = "1.100.1"
+components = ["rustfmt", "clippy"]
+profile = "minimal"
