@@ -35,7 +35,7 @@ impl BTree {
     /// Create an empty tree with a fresh leaf root.
     pub fn create(source: Rc<dyn PageSource>) -> Result<Self> {
         // @stage 07 solution begin
-            todo!("stage 07: walk a B+ tree from root to leaf and follow the leaf chain")
+        Self::build(source, BTREE_MAX_KEYS)
         // @stage 07 solution end
     }
 
@@ -46,21 +46,54 @@ impl BTree {
     /// toy cap must keep it across the reopen.
     pub fn open(source: Rc<dyn PageSource>, root: PageId) -> Result<Self> {
         // @stage 07 solution begin
-            todo!("stage 07: walk a B+ tree from root to leaf and follow the leaf chain")
+        let node = Node::from_bytes(source.read_page(root)?);
+        if node.key_count() > BTREE_MAX_KEYS {
+            return Err(Error::Corrupt(format!(
+                "the B+ tree root at page {} has too many keys",
+                root.value()
+            )));
+        }
+        Ok(BTree {
+            source,
+            root,
+            max_keys: BTREE_MAX_KEYS,
+        })
         // @stage 07 solution end
     }
 
     /// The tree's root page.
     pub fn root(&self) -> PageId {
         // @stage 07 solution begin
-            todo!("stage 07: walk a B+ tree from root to leaf and follow the leaf chain")
+        self.root
         // @stage 07 solution end
     }
 
     /// Look one key up.
     pub fn get(&self, key: &[u8]) -> Result<Vec<RecordId>> {
         // @stage 07 solution begin
-            todo!("stage 07: walk a B+ tree from root to leaf and follow the leaf chain")
+        let (_, node) = self.find_leaf(key)?;
+        let mut rids = Vec::new();
+        let mut index = lower_bound(&node, key)?;
+        while index < node.key_count() && node.key(index)? == key {
+            rids.push(node.rid(index)?);
+            index += 1;
+        }
+        // Duplicate keys are kept in one leaf by the split rule, but walking
+        // the chain costs one check and makes a hand-built tree safer.
+        let mut next = node.next_leaf();
+        while let Some(page_id) = next {
+            let leaf = self.read_node(page_id)?;
+            if leaf.key_count() == 0 || leaf.key(0)? != key {
+                break;
+            }
+            for index in 0..leaf.key_count() {
+                if leaf.key(index)? == key {
+                    rids.push(leaf.rid(index)?);
+                }
+            }
+            next = leaf.next_leaf();
+        }
+        Ok(rids)
         // @stage 07 solution end
     }
 
@@ -71,7 +104,28 @@ impl BTree {
         end: Option<&[u8]>,
     ) -> Result<Vec<(Vec<u8>, RecordId)>> {
         // @stage 07 solution begin
-            todo!("stage 07: walk a B+ tree from root to leaf and follow the leaf chain")
+        let mut page_id = match start {
+            Some(start) => self.find_leaf(start)?.0,
+            None => self.first_leaf()?,
+        };
+        let mut pairs = Vec::new();
+        loop {
+            let leaf = self.read_node(page_id)?;
+            for index in 0..leaf.key_count() {
+                let key = leaf.key(index)?;
+                if start.is_some_and(|start| key < start) {
+                    continue;
+                }
+                if end.is_some_and(|end| key > end) {
+                    return Ok(pairs);
+                }
+                pairs.push((key.to_vec(), leaf.rid(index)?));
+            }
+            match leaf.next_leaf() {
+                Some(next) => page_id = next,
+                None => return Ok(pairs),
+            }
+        }
         // @stage 07 solution end
     }
 
@@ -220,7 +274,7 @@ impl BTree {
 impl RangeIndex for BTree {
     fn range(&self, start: Option<&[u8]>, end: Option<&[u8]>) -> Result<Vec<(Vec<u8>, RecordId)>> {
         // @stage 07 solution begin
-            todo!("stage 07: walk a B+ tree from root to leaf and follow the leaf chain")
+        BTree::range(self, start, end)
         // @stage 07 solution end
     }
 }

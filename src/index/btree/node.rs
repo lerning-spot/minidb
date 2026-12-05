@@ -66,42 +66,49 @@ impl Node {
     /// An empty node of the given kind.
     pub fn new(kind: NodeKind) -> Self {
         // @stage 07 solution begin
-            todo!("stage 07: walk a B+ tree from root to leaf and follow the leaf chain")
+        let mut bytes = [0u8; PAGE_SIZE];
+        bytes[KIND_OFFSET] = kind.tag();
+        bytes[LINK_OFFSET..LINK_OFFSET + 4].copy_from_slice(&NO_PAGE.to_le_bytes());
+        Node { bytes }
         // @stage 07 solution end
     }
 
     /// Wrap existing node bytes.
     pub fn from_bytes(bytes: [u8; PAGE_SIZE]) -> Self {
         // @stage 07 solution begin
-            todo!("stage 07: walk a B+ tree from root to leaf and follow the leaf chain")
+        Node { bytes }
         // @stage 07 solution end
     }
 
     /// The node bytes.
     pub fn as_bytes(&self) -> &[u8; PAGE_SIZE] {
         // @stage 07 solution begin
-            todo!("stage 07: walk a B+ tree from root to leaf and follow the leaf chain")
+        &self.bytes
         // @stage 07 solution end
     }
 
     /// Whether this is a leaf or an inner node.
     pub fn kind(&self) -> NodeKind {
         // @stage 07 solution begin
-            todo!("stage 07: walk a B+ tree from root to leaf and follow the leaf chain")
+        match self.bytes[KIND_OFFSET] {
+            1 => NodeKind::Internal,
+            _ => NodeKind::Leaf,
+        }
         // @stage 07 solution end
     }
 
     /// The number of keys stored in the node.
     pub fn key_count(&self) -> usize {
         // @stage 07 solution begin
-            todo!("stage 07: walk a B+ tree from root to leaf and follow the leaf chain")
+        u16::from_le_bytes([self.bytes[COUNT_OFFSET], self.bytes[COUNT_OFFSET + 1]]) as usize
         // @stage 07 solution end
     }
 
     /// The key at `index`.
     pub fn key(&self, index: usize) -> Result<&[u8]> {
         // @stage 07 solution begin
-            todo!("stage 07: walk a B+ tree from root to leaf and follow the leaf chain")
+        let entry = self.entry(index)?;
+        Ok(&self.bytes[entry.key_offset..entry.key_offset + entry.key_len])
         // @stage 07 solution end
     }
 
@@ -111,49 +118,99 @@ impl Node {
     /// key `i`.
     pub fn child(&self, index: usize) -> Result<PageId> {
         // @stage 07 solution begin
-            todo!("stage 07: walk a B+ tree from root to leaf and follow the leaf chain")
+        if self.kind() != NodeKind::Internal {
+            return Err(Error::Invalid("a leaf has no child pages".to_string()));
+        }
+        if index == 0 {
+            return self.leftmost();
+        }
+        if index > self.key_count() {
+            return Err(Error::NotFound);
+        }
+        Ok(PageId::new(self.entry(index - 1)?.page))
         // @stage 07 solution end
     }
 
     /// The record id at `index` (leaves).
     pub fn rid(&self, index: usize) -> Result<RecordId> {
         // @stage 07 solution begin
-            todo!("stage 07: walk a B+ tree from root to leaf and follow the leaf chain")
+        if self.kind() != NodeKind::Leaf {
+            return Err(Error::Invalid("an inner node has no RIDs".to_string()));
+        }
+        let entry = self.entry(index)?;
+        Ok(RecordId::new(
+            PageId::new(entry.page),
+            SlotId::new(entry.slot),
+        ))
         // @stage 07 solution end
     }
 
     /// The next leaf in the chain, for range scans.
     pub fn next_leaf(&self) -> Option<PageId> {
         // @stage 07 solution begin
-            todo!("stage 07: walk a B+ tree from root to leaf and follow the leaf chain")
+        if self.kind() != NodeKind::Leaf {
+            return None;
+        }
+        let raw = self.link();
+        if raw == NO_PAGE {
+            None
+        } else {
+            Some(PageId::new(raw))
+        }
         // @stage 07 solution end
     }
 
     /// Set the next-leaf link.
     pub fn set_next_leaf(&mut self, next: Option<PageId>) {
         // @stage 07 solution begin
-            todo!("stage 07: walk a B+ tree from root to leaf and follow the leaf chain")
+        let raw = next.map_or(NO_PAGE, |page_id| page_id.value());
+        self.set_link(raw);
         // @stage 07 solution end
     }
 
     /// The leftmost child of an inner node.
     pub fn leftmost(&self) -> Result<PageId> {
         // @stage 07 solution begin
-            todo!("stage 07: walk a B+ tree from root to leaf and follow the leaf chain")
+        if self.kind() != NodeKind::Internal {
+            return Err(Error::Invalid("a leaf has no leftmost child".to_string()));
+        }
+        let raw = self.link();
+        if raw == NO_PAGE {
+            return Err(Error::Corrupt(
+                "an inner node has no leftmost child".to_string(),
+            ));
+        }
+        Ok(PageId::new(raw))
         // @stage 07 solution end
     }
 
     /// Set the leftmost child of an inner node.
     pub fn set_leftmost(&mut self, child: PageId) {
         // @stage 07 solution begin
-            todo!("stage 07: walk a B+ tree from root to leaf and follow the leaf chain")
+        self.set_link(child.value());
         // @stage 07 solution end
     }
 
     /// Append a leaf entry. The caller keeps the node in key order.
     pub fn push_leaf(&mut self, key: &[u8], rid: RecordId) -> Result<()> {
         // @stage 07 solution begin
-            todo!("stage 07: walk a B+ tree from root to leaf and follow the leaf chain")
+        if self.kind() != NodeKind::Leaf {
+            return Err(Error::Invalid(
+                "cannot append a leaf entry to an inner node".to_string(),
+            ));
+        }
+        self.check_key(key)?;
+        if !self.fits(key.len()) {
+            return Err(Error::Full);
+        }
+        let offset = NODE_HEADER_SIZE + self.used_bytes()?;
+        self.bytes[offset..offset + 2].copy_from_slice(&(key.len() as u16).to_le_bytes());
+        self.bytes[offset + 2..offset + 6].copy_from_slice(&rid.page.value().to_le_bytes());
+        self.bytes[offset + 6..offset + 8].copy_from_slice(&rid.slot.value().to_le_bytes());
+        self.bytes[offset + LEAF_ENTRY_OVERHEAD..offset + LEAF_ENTRY_OVERHEAD + key.len()]
+.copy_from_slice(key);
+        self.set_key_count(self.key_count() + 1);
+        Ok(())
         // @stage 07 solution end
     }
 
@@ -161,7 +218,22 @@ impl Node {
     /// leftmost child first and keeps separators in key order.
     pub fn push_internal(&mut self, key: &[u8], child: PageId) -> Result<()> {
         // @stage 07 solution begin
-            todo!("stage 07: walk a B+ tree from root to leaf and follow the leaf chain")
+        if self.kind() != NodeKind::Internal {
+            return Err(Error::Invalid(
+                "cannot append an inner entry to a leaf".to_string(),
+            ));
+        }
+        self.check_key(key)?;
+        if !self.fits(key.len()) {
+            return Err(Error::Full);
+        }
+        let offset = NODE_HEADER_SIZE + self.used_bytes()?;
+        self.bytes[offset..offset + 2].copy_from_slice(&(key.len() as u16).to_le_bytes());
+        self.bytes[offset + 2..offset + 6].copy_from_slice(&child.value().to_le_bytes());
+        self.bytes[offset + INTERNAL_ENTRY_OVERHEAD..offset + INTERNAL_ENTRY_OVERHEAD + key.len()]
+.copy_from_slice(key);
+        self.set_key_count(self.key_count() + 1);
+        Ok(())
         // @stage 07 solution end
     }
 
