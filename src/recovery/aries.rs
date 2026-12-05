@@ -69,7 +69,72 @@ pub struct Checkpoint {
 /// checkpoint's own LSN is the safe fallback.
 pub fn analysis(records: &[LogEntry], checkpoint: Option<&Checkpoint>) -> Analysis {
     // @stage 18 solution begin
-        todo!("stage 18: analyse, redo and undo with ARIES")
+    let mut active: BTreeMap<TxnId, ActiveTxn> = BTreeMap::new();
+    let mut dirty: BTreeMap<PageId, Lsn> = BTreeMap::new();
+    let mut resume_after = None;
+
+    if let Some(checkpoint) = checkpoint {
+        let tables = tables_at(
+            records,
+            checkpoint.lsn,
+            &checkpoint.active,
+            &checkpoint.dirty,
+        );
+        active = tables.0;
+        dirty = tables.1;
+        resume_after = Some(checkpoint.lsn);
+    }
+
+    for entry in records {
+        if resume_after.is_some_and(|lsn| entry.lsn <= lsn) {
+            continue;
+        }
+        match &entry.record {
+            LogRecord::Begin { txn,.. } => {
+                active.insert(
+                    *txn,
+                    ActiveTxn {
+                        txn: *txn,
+                        last_lsn: entry.lsn,
+                        state: TxnState::Active,
+                    },
+                );
+            }
+            LogRecord::Update { txn, page_id,.. } => {
+                touch(&mut active, *txn, entry.lsn, TxnState::Active);
+                dirty.entry(*page_id).or_insert(entry.lsn);
+            }
+            LogRecord::Commit { txn,.. } => {
+                touch(&mut active, *txn, entry.lsn, TxnState::Committed);
+            }
+            LogRecord::Abort { txn,.. } => {
+                touch(&mut active, *txn, entry.lsn, TxnState::Aborted);
+            }
+            LogRecord::End { txn,.. } => {
+                active.remove(txn);
+            }
+            LogRecord::Clr { txn, page_id,.. } => {
+                touch(&mut active, *txn, entry.lsn, TxnState::Active);
+                dirty.entry(*page_id).or_insert(entry.lsn);
+            }
+            LogRecord::Checkpoint {
+                active: checkpoint_active,
+                dirty: checkpoint_dirty,
+            } => {
+                let tables = tables_at(records, entry.lsn, checkpoint_active, checkpoint_dirty);
+                active = tables.0;
+                dirty = tables.1;
+            }
+        }
+    }
+
+    Analysis {
+        active: active.into_values().collect(),
+        dirty: dirty
+.into_iter()
+.map(|(page_id, rec_lsn)| DirtyPage { page_id, rec_lsn })
+.collect(),
+    }
     // @stage 18 solution end
 }
 
@@ -78,7 +143,41 @@ pub fn analysis(records: &[LogEntry], checkpoint: Option<&Checkpoint>) -> Analys
 /// already newer.
 pub fn redo(source: &dyn PageSource, records: &[LogEntry], analysis: &Analysis) -> Result<()> {
     // @stage 18 solution begin
-        todo!("stage 18: analyse, redo and undo with ARIES")
+    let Some(start) = analysis.dirty.iter().map(|page| page.rec_lsn).min() else {
+        return Ok(());
+    };
+    let dirty: BTreeSet<PageId> = analysis.dirty.iter().map(|page| page.page_id).collect();
+
+    for entry in records.iter().filter(|entry| entry.lsn >= start) {
+        let (page_id, after) = match &entry.record {
+            LogRecord::Update { page_id, after,.. } | LogRecord::Clr { page_id, after,.. } => {
+                (*page_id, after)
+            }
+            _ => continue,
+        };
+        if !dirty.contains(&page_id) {
+            continue;
+        }
+        let mut page = source.read_page(page_id)?;
+        let page_lsn = SlottedPage::from_bytes(page).page_lsn();
+        if page_lsn >= entry.lsn {
+            // The page already has this change (or a later one): redo is
+            // idempotent.
+            continue;
+        }
+        if after.len() != PAGE_SIZE {
+            return Err(Error::Invalid(format!(
+                "log record {} has a {}-byte before/after image, not {PAGE_SIZE}",
+                entry.lsn,
+                after.len()
+            )));
+        }
+        page.copy_from_slice(after);
+        let mut slotted = SlottedPage::from_bytes(page);
+        slotted.set_page_lsn(entry.lsn);
+        source.write_page(page_id, slotted.as_bytes())?;
+    }
+    Ok(())
     // @stage 18 solution end
 }
 
@@ -95,7 +194,93 @@ pub fn undo(
     log: &LogManager,
 ) -> Result<Vec<Lsn>> {
     // @stage 18 solution begin
-        todo!("stage 18: analyse, redo and undo with ARIES")
+    let by_lsn: BTreeMap<Lsn, &LogEntry> = records.iter().map(|entry| (entry.lsn, entry)).collect();
+    let mut next: BTreeMap<TxnId, Lsn> = analysis
+.active
+.iter()
+.filter(|txn| txn.state != TxnState::Committed)
+.map(|txn| (txn.txn, txn.last_lsn))
+.collect();
+    let mut last: BTreeMap<TxnId, Lsn> = next.clone();
+    let mut visited: BTreeSet<(TxnId, Lsn)> = BTreeSet::new();
+    let mut clrs = Vec::new();
+
+    while let Some((txn, lsn)) = next
+.iter()
+.filter(|(_, lsn)| **lsn > 0)
+.max_by_key(|(txn, lsn)| (**lsn, **txn))
+.map(|(txn, lsn)| (*txn, *lsn))
+    {
+        if !visited.insert((txn, lsn)) {
+            // A malformed chain must not loop forever; stop at this
+            // transaction.
+            next.insert(txn, 0);
+            continue;
+        }
+
+        let Some(entry) = by_lsn.get(&lsn) else {
+            next.insert(txn, 0);
+            continue;
+        };
+
+        let previous = match &entry.record {
+            LogRecord::Begin { prev,.. }
+            | LogRecord::Update { prev,.. }
+            | LogRecord::Commit { prev,.. }
+            | LogRecord::Abort { prev,.. }
+            | LogRecord::End { prev,.. } => *prev,
+            LogRecord::Clr { undo_next,.. } => *undo_next,
+            LogRecord::Checkpoint {.. } => 0,
+        };
+
+        if let LogRecord::Update {
+            txn: writer,
+            page_id,
+            before,
+..
+        } = &entry.record
+        {
+            if *writer == txn {
+                if before.len() != PAGE_SIZE {
+                    return Err(Error::Invalid(format!(
+                        "log record {lsn} has a {}-byte before image, not {PAGE_SIZE}",
+                        before.len()
+                    )));
+                }
+                let prev = last.get(&txn).copied().unwrap_or(0);
+                let clr = log.append(LogRecord::Clr {
+                    txn,
+                    prev,
+                    undo_next: previous,
+                    page_id: *page_id,
+                    after: before.clone(),
+                })?;
+                // WAL: the CLR is durable before the page it undoes.
+                log.flush(clr)?;
+                let mut page: [u8; PAGE_SIZE] = before
+.as_slice()
+.try_into()
+.map_err(|_| Error::Invalid("the before image is not one page".to_string()))?;
+                let mut slotted = SlottedPage::from_bytes(page);
+                slotted.set_page_lsn(clr);
+                page = *slotted.as_bytes();
+                source.write_page(*page_id, &page)?;
+                clrs.push(clr);
+                last.insert(txn, clr);
+            }
+        }
+
+        next.insert(txn, previous);
+
+        if previous == 0 {
+            let prev = last.get(&txn).copied().unwrap_or(0);
+            let end = log.append(LogRecord::End { txn, prev })?;
+            log.flush(end)?;
+            next.insert(txn, 0);
+        }
+    }
+
+    Ok(clrs)
     // @stage 18 solution end
 }
 
@@ -103,7 +288,12 @@ pub fn undo(
 /// Write a fuzzy checkpoint and return its LSN.
 pub fn checkpoint(log: &LogManager, active: Vec<TxnId>, dirty: Vec<PageId>) -> Result<Lsn> {
     // @stage 18 solution begin
-        todo!("stage 18: analyse, redo and undo with ARIES")
+    // Fuzzy: the checkpoint records the two tables without stopping the
+    // running transactions. Flushing the checkpoint makes it a recovery
+    // starting point.
+    let lsn = log.append(LogRecord::Checkpoint { active, dirty })?;
+    log.flush(lsn)?;
+    Ok(lsn)
     // @stage 18 solution end
 }
 
