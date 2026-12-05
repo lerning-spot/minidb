@@ -116,7 +116,16 @@ impl IndexScan {
         end: Option<Vec<u8>>,
     ) -> Self {
         // @stage 13 solution begin
-            todo!("stage 13: rewrite a logical plan and choose an access path")
+        IndexScan {
+            table,
+            index_name: index_name.to_string(),
+            start,
+            end,
+            rows: Vec::new(),
+            position: 0,
+            heap: None,
+            schema: None,
+        }
         // @stage 13 solution end
     }
 }
@@ -125,19 +134,53 @@ impl IndexScan {
 impl Executor for IndexScan {
     fn open(&mut self, ctx: &ExecCtx) -> Result<()> {
         // @stage 13 solution begin
-            todo!("stage 13: rewrite a logical plan and choose an access path")
+        use crate::index::btree::tree::BTree;
+
+        let info = ctx
+.catalog()
+.borrow()
+.table_by_id(self.table)
+.cloned()
+.ok_or(Error::NotFound)?;
+        let index = ctx
+.catalog()
+.borrow()
+.index(self.table, &self.index_name)
+.cloned()
+.ok_or(Error::NotFound)?;
+        // An index scan is an ordered scan: the catalog stores the root page,
+        // and the B+ tree is the ordered index that can answer a range.
+        let tree = BTree::open(ctx.pool().clone(), index.root_page)?;
+        self.rows = tree.range(self.start.as_deref(), self.end.as_deref())?;
+        self.position = 0;
+        self.heap = Some(HeapFile::open(ctx.pool().clone(), info.root_page())?);
+        self.schema = Some(info.schema().clone());
+        Ok(())
         // @stage 13 solution end
     }
 
     fn next(&mut self, ctx: &ExecCtx) -> Result<Option<Tuple>> {
         // @stage 13 solution begin
-            todo!("stage 13: rewrite a logical plan and choose an access path")
+        let _ = ctx;
+        let Some((_, rid)) = self.rows.get(self.position).cloned() else {
+            return Ok(None);
+        };
+        self.position += 1;
+        let heap = self.heap.as_ref().ok_or(Error::NotFound)?;
+        let schema = self.schema.as_ref().ok_or(Error::NotFound)?;
+        let bytes = heap.get(ctx.access(), rid)?;
+        Ok(Some(Tuple::decode(schema, &bytes)?))
         // @stage 13 solution end
     }
 
     fn close(&mut self, ctx: &ExecCtx) -> Result<()> {
         // @stage 13 solution begin
-            todo!("stage 13: rewrite a logical plan and choose an access path")
+        let _ = ctx;
+        self.rows.clear();
+        self.position = 0;
+        self.heap = None;
+        self.schema = None;
+        Ok(())
         // @stage 13 solution end
     }
 }
