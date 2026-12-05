@@ -103,42 +103,64 @@ impl LogManager {
     /// An empty log, with no record flushed.
     pub fn new() -> Self {
         // @stage 17 solution begin
-            todo!("stage 17: append and flush log records before page writes")
+        LogManager {
+            entries: RefCell::new(Vec::new()),
+            flushed: Cell::new(0),
+            next_lsn: Cell::new(1),
+        }
         // @stage 17 solution end
     }
 
     /// Append a record and return its LSN.
     pub fn append(&self, record: LogRecord) -> Result<Lsn> {
         // @stage 17 solution begin
-            todo!("stage 17: append and flush log records before page writes")
+        let lsn = self.next_lsn.get();
+        self.next_lsn.set(lsn + 1);
+        self.entries.borrow_mut().push(LogEntry { lsn, record });
+        Ok(lsn)
         // @stage 17 solution end
     }
 
     /// Flush the log through `upto`.
     pub fn flush(&self, upto: Lsn) -> Result<()> {
         // @stage 17 solution begin
-            todo!("stage 17: append and flush log records before page writes")
+        // The log tail is the whole log in this teaching crate, so "flush
+        // through `upto`" means "make every appended record at or below
+        // `upto` durable". An LSN past the tail (or 0) cannot advance it.
+        let last = self.records().last().map_or(0, |entry| entry.lsn);
+        let durable = upto.min(last);
+        if durable > self.flushed.get() {
+            self.flushed.set(durable);
+        }
+        Ok(())
         // @stage 17 solution end
     }
 
     /// The highest LSN that is durable.
     pub fn flushed_lsn(&self) -> Lsn {
         // @stage 17 solution begin
-            todo!("stage 17: append and flush log records before page writes")
+        self.flushed.get()
         // @stage 17 solution end
     }
 
     /// Every record in the log, in LSN order.
     pub fn records(&self) -> Vec<LogEntry> {
         // @stage 17 solution begin
-            todo!("stage 17: append and flush log records before page writes")
+        self.entries.borrow().clone()
         // @stage 17 solution end
     }
 
     /// One record by LSN.
     pub fn record(&self, lsn: Lsn) -> Option<LogEntry> {
         // @stage 17 solution begin
-            todo!("stage 17: append and flush log records before page writes")
+        // LSNs are assigned from 1 without gaps, so the entry is at index
+        // `lsn - 1`. Check the stored LSN too, so a forged 0 is not found.
+        let index = usize::try_from(lsn.checked_sub(1)?).ok()?;
+        self.entries
+.borrow()
+.get(index)
+.filter(|entry| entry.lsn == lsn)
+.cloned()
         // @stage 17 solution end
     }
 }
@@ -147,7 +169,7 @@ impl LogManager {
 impl Default for LogManager {
     fn default() -> Self {
         // @stage 17 solution begin
-            todo!("stage 17: append and flush log records before page writes")
+        LogManager::new()
         // @stage 17 solution end
     }
 }

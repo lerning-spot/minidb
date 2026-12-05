@@ -121,7 +121,10 @@ impl ExecCtx {
     /// Attach the write-ahead log.
     pub fn with_log(self, log: Rc<LogManager>) -> Self {
         // @stage 17 solution begin
-            todo!("stage 17: append and flush log records before page writes")
+        ExecCtx {
+            log: Some(log),
+..self
+        }
         // @stage 17 solution end
     }
 
@@ -129,7 +132,7 @@ impl ExecCtx {
     /// The attached log, if any.
     pub fn log(&self) -> Option<&Rc<LogManager>> {
         // @stage 17 solution begin
-            todo!("stage 17: append and flush log records before page writes")
+        self.log.as_ref()
         // @stage 17 solution end
     }
 }

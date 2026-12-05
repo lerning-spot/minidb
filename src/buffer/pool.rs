@@ -229,7 +229,7 @@ impl BufferPool {
     /// Attach the write-ahead log so a page write checks `page_lsn` first.
     pub fn set_log_manager(&self, log: Rc<LogManager>) {
         // @stage 17 solution begin
-            todo!("stage 17: append and flush log records before page writes")
+        self.inner.borrow_mut().log = Some(log);
         // @stage 17 solution end
     }
 }
