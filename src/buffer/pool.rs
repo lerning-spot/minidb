@@ -48,28 +48,85 @@ impl BufferPool {
     /// Create a pool of `capacity` frames using FIFO replacement.
     pub fn new(source: Rc<dyn PageSource>, capacity: usize) -> Result<Self> {
         // @stage 04 solution begin
-            todo!("stage 04: fetch pages into frames and unpin them safely")
+        Self::build(
+            source,
+            capacity,
+            Box::new(crate::buffer::replacer::Fifo::new()),
+        )
         // @stage 04 solution end
     }
 
     /// Fetch a page, pinning its frame.
     pub fn fetch(&self, page_id: PageId) -> Result<PageGuard<'_>> {
         // @stage 04 solution begin
-            todo!("stage 04: fetch pages into frames and unpin them safely")
+        let mut inner = self.inner.borrow_mut();
+        let frame_id = match inner.page_table.get(&page_id) {
+            Some(&frame_id) => {
+                inner.hits += 1;
+                frame_id
+            }
+            None => {
+                let frame_id = self.claim_frame(&mut inner)?;
+                self.evict_frame(&mut inner, frame_id)?;
+                inner.misses += 1;
+                let data = self.source.read_page(page_id)?;
+                let frame = &self.frames[frame_id];
+                *frame.data.borrow_mut() = data;
+                frame.page_id.set(Some(page_id));
+                frame.pin_count.set(0);
+                frame.dirty.set(false);
+                inner.page_table.insert(page_id, frame_id);
+                frame_id
+            }
+        };
+        let frame = &self.frames[frame_id];
+        frame.pin_count.set(frame.pin_count.get() + 1);
+        inner.replacer.set_evictable(frame_id, false);
+        inner.replacer.record_access(frame_id);
+        Ok(PageGuard {
+            pool: self,
+            page_id,
+            frame_id,
+            dirty: Cell::new(false),
+        })
         // @stage 04 solution end
     }
 
     /// Allocate a fresh page and pin its frame.
     pub fn new_page(&self) -> Result<PageGuard<'_>> {
         // @stage 04 solution begin
-            todo!("stage 04: fetch pages into frames and unpin them safely")
+        let mut inner = self.inner.borrow_mut();
+        let frame_id = self.claim_frame(&mut inner)?;
+        self.evict_frame(&mut inner, frame_id)?;
+        let page_id = self.source.allocate()?;
+        let frame = &self.frames[frame_id];
+        *frame.data.borrow_mut() = [0u8; PAGE_SIZE];
+        frame.page_id.set(Some(page_id));
+        frame.pin_count.set(1);
+        frame.dirty.set(false);
+        inner.page_table.insert(page_id, frame_id);
+        inner.replacer.set_evictable(frame_id, false);
+        inner.replacer.record_access(frame_id);
+        Ok(PageGuard {
+            pool: self,
+            page_id,
+            frame_id,
+            dirty: Cell::new(false),
+        })
         // @stage 04 solution end
     }
 
     /// Unpin a page; `dirty` records whether its bytes changed.
     pub fn unpin(&self, page_id: PageId, dirty: bool) -> Result<()> {
         // @stage 04 solution begin
-            todo!("stage 04: fetch pages into frames and unpin them safely")
+        let frame_id = self
+.inner
+.borrow()
+.page_table
+.get(&page_id)
+.copied()
+.ok_or(Error::NotFound)?;
+        self.unpin_frame(frame_id, dirty)
         // @stage 04 solution end
     }
 
@@ -80,7 +137,22 @@ impl BufferPool {
     /// to write.
     pub fn flush(&self, page_id: PageId) -> Result<()> {
         // @stage 04 solution begin
-            todo!("stage 04: fetch pages into frames and unpin them safely")
+        let inner = self.inner.borrow_mut();
+        let frame_id = inner
+.page_table
+.get(&page_id)
+.copied()
+.ok_or(Error::NotFound)?;
+        let frame = &self.frames[frame_id];
+        if !frame.dirty.get() {
+            return Ok(());
+        }
+        let data = frame.data.try_borrow().map_err(|_| {
+            Error::Invalid(format!("page {} has a live write borrow", page_id.value()))
+        })?;
+        self.write_back(&inner, page_id, &data)?;
+        frame.dirty.set(false);
+        Ok(())
         // @stage 04 solution end
     }
 
@@ -91,28 +163,53 @@ impl BufferPool {
     /// flush writes it.
     pub fn flush_all(&self) -> Result<()> {
         // @stage 04 solution begin
-            todo!("stage 04: fetch pages into frames and unpin them safely")
+        let inner = self.inner.borrow_mut();
+        for frame_id in 0..self.frames.len() {
+            let frame = &self.frames[frame_id];
+            let Some(page_id) = frame.page_id.get() else {
+                continue;
+            };
+            if !frame.dirty.get() {
+                continue;
+            }
+            // Cannot write bytes a live `data_mut` borrow is changing; leave
+            // the frame dirty for the next flush instead of panicking.
+            let Ok(data) = frame.data.try_borrow() else {
+                continue;
+            };
+            self.write_back(&inner, page_id, &data)?;
+            frame.dirty.set(false);
+        }
+        Ok(())
         // @stage 04 solution end
     }
 
     /// The number of frames.
     pub fn capacity(&self) -> usize {
         // @stage 04 solution begin
-            todo!("stage 04: fetch pages into frames and unpin them safely")
+        self.capacity
         // @stage 04 solution end
     }
 
     /// The number of currently pinned frames.
     pub fn pinned_count(&self) -> usize {
         // @stage 04 solution begin
-            todo!("stage 04: fetch pages into frames and unpin them safely")
+        self.frames
+.iter()
+.filter(|frame| frame.pin_count.get() > 0)
+.count()
         // @stage 04 solution end
     }
 
     /// Hits divided by total fetches, or 0 before the first fetch.
     pub fn hit_ratio(&self) -> f64 {
         // @stage 04 solution begin
-            todo!("stage 04: fetch pages into frames and unpin them safely")
+        let inner = self.inner.borrow();
+        let total = inner.hits + inner.misses;
+        if total == 0 {
+            return 0.0;
+        }
+        inner.hits as f64 / total as f64
         // @stage 04 solution end
     }
 
@@ -253,25 +350,29 @@ impl BufferPool {
 impl PageSource for BufferPool {
     fn read_page(&self, page_id: PageId) -> Result<[u8; PAGE_SIZE]> {
         // @stage 04 solution begin
-            todo!("stage 04: fetch pages into frames and unpin them safely")
+        let guard = self.fetch(page_id)?;
+        let bytes = *guard.data();
+        Ok(bytes)
         // @stage 04 solution end
     }
 
     fn write_page(&self, page_id: PageId, data: &[u8; PAGE_SIZE]) -> Result<()> {
         // @stage 04 solution begin
-            todo!("stage 04: fetch pages into frames and unpin them safely")
+        let guard = self.fetch(page_id)?;
+        guard.data_mut().copy_from_slice(data);
+        Ok(())
         // @stage 04 solution end
     }
 
     fn allocate(&self) -> Result<PageId> {
         // @stage 04 solution begin
-            todo!("stage 04: fetch pages into frames and unpin them safely")
+        self.source.allocate()
         // @stage 04 solution end
     }
 
     fn page_count(&self) -> Result<u32> {
         // @stage 04 solution begin
-            todo!("stage 04: fetch pages into frames and unpin them safely")
+        self.source.page_count()
         // @stage 04 solution end
     }
 }
@@ -290,49 +391,54 @@ impl PageGuard<'_> {
     /// The page this guard pins.
     pub fn page_id(&self) -> PageId {
         // @stage 04 solution begin
-            todo!("stage 04: fetch pages into frames and unpin them safely")
+        self.page_id
         // @stage 04 solution end
     }
 
     /// The frame holding the page.
     pub fn frame_id(&self) -> usize {
         // @stage 04 solution begin
-            todo!("stage 04: fetch pages into frames and unpin them safely")
+        self.frame_id
         // @stage 04 solution end
     }
 
     /// The page bytes.
     pub fn data(&self) -> Ref<'_, [u8; PAGE_SIZE]> {
         // @stage 04 solution begin
-            todo!("stage 04: fetch pages into frames and unpin them safely")
+        self.pool.frames[self.frame_id].data.borrow()
         // @stage 04 solution end
     }
 
     /// The page bytes, mutably. Marks the frame dirty.
     pub fn data_mut(&self) -> RefMut<'_, [u8; PAGE_SIZE]> {
         // @stage 04 solution begin
-            todo!("stage 04: fetch pages into frames and unpin them safely")
+        self.dirty.set(true);
+        self.pool.frames[self.frame_id].dirty.set(true);
+        self.pool.frames[self.frame_id].data.borrow_mut()
         // @stage 04 solution end
     }
 
     /// The page's reserved LSN.
     pub fn lsn(&self) -> u64 {
         // @stage 04 solution begin
-            todo!("stage 04: fetch pages into frames and unpin them safely")
+        SlottedPage::from_bytes(*self.data()).page_lsn()
         // @stage 04 solution end
     }
 
     /// Set the page's reserved LSN.
     pub fn set_lsn(&self, lsn: u64) {
         // @stage 04 solution begin
-            todo!("stage 04: fetch pages into frames and unpin them safely")
+        let mut page = SlottedPage::from_bytes(*self.data());
+        page.set_page_lsn(lsn);
+        self.data_mut().copy_from_slice(page.as_bytes());
         // @stage 04 solution end
     }
 
     /// Mark the frame dirty without changing it.
     pub fn mark_dirty(&self) {
         // @stage 04 solution begin
-            todo!("stage 04: fetch pages into frames and unpin them safely")
+        self.dirty.set(true);
+        self.pool.frames[self.frame_id].dirty.set(true);
         // @stage 04 solution end
     }
 }
@@ -341,7 +447,7 @@ impl PageGuard<'_> {
 impl Drop for PageGuard<'_> {
     fn drop(&mut self) {
         // @stage 04 solution begin
-            todo!("stage 04: fetch pages into frames and unpin them safely")
+        let _ = self.pool.unpin_frame(self.frame_id, self.dirty.get());
         // @stage 04 solution end
     }
 }

@@ -34,7 +34,10 @@ impl Fifo {
     /// An empty FIFO policy.
     pub fn new() -> Self {
         // @stage 04 solution begin
-            todo!("stage 04: fetch pages into frames and unpin them safely")
+        Fifo {
+            queue: VecDeque::new(),
+            evictable: HashSet::new(),
+        }
         // @stage 04 solution end
     }
 }
@@ -43,25 +46,38 @@ impl Fifo {
 impl Replacer for Fifo {
     fn record_access(&mut self, frame_id: usize) {
         // @stage 04 solution begin
-            todo!("stage 04: fetch pages into frames and unpin them safely")
+        if !self.queue.contains(&frame_id) {
+            self.queue.push_back(frame_id);
+        }
         // @stage 04 solution end
     }
 
     fn pick_victim(&mut self) -> Option<usize> {
         // @stage 04 solution begin
-            todo!("stage 04: fetch pages into frames and unpin them safely")
+        let index = self
+.queue
+.iter()
+.position(|frame| self.evictable.contains(frame))?;
+        let frame_id = self.queue.remove(index)?;
+        self.evictable.remove(&frame_id);
+        Some(frame_id)
         // @stage 04 solution end
     }
 
     fn remove(&mut self, frame_id: usize) {
         // @stage 04 solution begin
-            todo!("stage 04: fetch pages into frames and unpin them safely")
+        self.queue.retain(|frame| *frame != frame_id);
+        self.evictable.remove(&frame_id);
         // @stage 04 solution end
     }
 
     fn set_evictable(&mut self, frame_id: usize, evictable: bool) {
         // @stage 04 solution begin
-            todo!("stage 04: fetch pages into frames and unpin them safely")
+        if evictable {
+            self.evictable.insert(frame_id);
+        } else {
+            self.evictable.remove(&frame_id);
+        }
         // @stage 04 solution end
     }
 }
@@ -70,7 +86,7 @@ impl Replacer for Fifo {
 impl Default for Fifo {
     fn default() -> Self {
         // @stage 04 solution begin
-            todo!("stage 04: fetch pages into frames and unpin them safely")
+        Fifo::new()
         // @stage 04 solution end
     }
 }
