@@ -137,7 +137,7 @@ impl BTree {
     /// node still cap what fits.
     pub fn with_max_keys(source: Rc<dyn PageSource>, max_keys: usize) -> Result<Self> {
         // @stage 08 solution begin
-            todo!("stage 08: insert into a B+ tree and split full nodes")
+        Self::build(source, max_keys)
         // @stage 08 solution end
     }
 
@@ -150,7 +150,21 @@ impl BTree {
     /// capacity, not a separate rule.
     pub fn insert(&mut self, key: &[u8], rid: RecordId) -> Result<()> {
         // @stage 08 solution begin
-            todo!("stage 08: insert into a B+ tree and split full nodes")
+        if key.is_empty() {
+            return Err(Error::Invalid(
+                "a B+ tree key must not be empty".to_string(),
+            ));
+        }
+        if let Some((separator, right)) = self.insert_at(self.root, key, rid)? {
+            let left_root = self.root;
+            let root_page = self.source.allocate()?;
+            let mut root = Node::new(NodeKind::Internal);
+            root.set_leftmost(left_root);
+            root.push_internal(&separator, right)?;
+            self.write_node(root_page, &root)?;
+            self.root = root_page;
+        }
+        Ok(())
         // @stage 08 solution end
     }
 
@@ -159,7 +173,35 @@ impl BTree {
     /// merge pass.
     pub fn remove(&mut self, key: &[u8], rid: RecordId) -> Result<bool> {
         // @stage 08 solution begin
-            todo!("stage 08: insert into a B+ tree and split full nodes")
+        let (page_id, mut node) = self.find_leaf(key)?;
+        let mut index = lower_bound(&node, key)?;
+        while index < node.key_count() && node.key(index)? == key {
+            if node.rid(index)? == rid {
+                node.remove_at(index)?;
+                self.write_node(page_id, &node)?;
+                return Ok(true);
+            }
+            index += 1;
+        }
+        // The same key may continue in the next leaf.
+        let mut next = node.next_leaf();
+        while let Some(next_page) = next {
+            let mut leaf = self.read_node(next_page)?;
+            if leaf.key_count() == 0 || leaf.key(0)? != key {
+                break;
+            }
+            if let Some(position) = (0..leaf.key_count()).find(|index| {
+                leaf.rid(*index)
+.map(|stored| stored == rid)
+.unwrap_or(false)
+            }) {
+                leaf.remove_at(position)?;
+                self.write_node(next_page, &leaf)?;
+                return Ok(true);
+            }
+            next = leaf.next_leaf();
+        }
+        Ok(false)
         // @stage 08 solution end
     }
 
@@ -283,19 +325,19 @@ impl RangeIndex for BTree {
 impl Index for BTree {
     fn insert(&mut self, key: &[u8], rid: RecordId) -> Result<()> {
         // @stage 08 solution begin
-            todo!("stage 08: insert into a B+ tree and split full nodes")
+        BTree::insert(self, key, rid)
         // @stage 08 solution end
     }
 
     fn get(&self, key: &[u8]) -> Result<Vec<RecordId>> {
         // @stage 08 solution begin
-            todo!("stage 08: insert into a B+ tree and split full nodes")
+        BTree::get(self, key)
         // @stage 08 solution end
     }
 
     fn remove(&mut self, key: &[u8], rid: RecordId) -> Result<bool> {
         // @stage 08 solution begin
-            todo!("stage 08: insert into a B+ tree and split full nodes")
+        BTree::remove(self, key, rid)
         // @stage 08 solution end
     }
 }
