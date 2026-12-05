@@ -221,7 +221,7 @@ impl BufferPool {
         replacer: Box<dyn Replacer>,
     ) -> Result<Self> {
         // @stage 05 solution begin
-            todo!("stage 05: add LRU and 2Q and choose a victim")
+        Self::build(source, capacity, replacer)
         // @stage 05 solution end
     }
 

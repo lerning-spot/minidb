@@ -103,7 +103,10 @@ impl Lru {
     /// An empty LRU policy.
     pub fn new() -> Self {
         // @stage 05 solution begin
-            todo!("stage 05: add LRU and 2Q and choose a victim")
+        Lru {
+            order: VecDeque::new(),
+            evictable: HashSet::new(),
+        }
         // @stage 05 solution end
     }
 }
@@ -112,25 +115,37 @@ impl Lru {
 impl Replacer for Lru {
     fn record_access(&mut self, frame_id: usize) {
         // @stage 05 solution begin
-            todo!("stage 05: add LRU and 2Q and choose a victim")
+        self.order.retain(|frame| *frame != frame_id);
+        self.order.push_back(frame_id);
         // @stage 05 solution end
     }
 
     fn pick_victim(&mut self) -> Option<usize> {
         // @stage 05 solution begin
-            todo!("stage 05: add LRU and 2Q and choose a victim")
+        let index = self
+.order
+.iter()
+.position(|frame| self.evictable.contains(frame))?;
+        let frame_id = self.order.remove(index)?;
+        self.evictable.remove(&frame_id);
+        Some(frame_id)
         // @stage 05 solution end
     }
 
     fn remove(&mut self, frame_id: usize) {
         // @stage 05 solution begin
-            todo!("stage 05: add LRU and 2Q and choose a victim")
+        self.order.retain(|frame| *frame != frame_id);
+        self.evictable.remove(&frame_id);
         // @stage 05 solution end
     }
 
     fn set_evictable(&mut self, frame_id: usize, evictable: bool) {
         // @stage 05 solution begin
-            todo!("stage 05: add LRU and 2Q and choose a victim")
+        if evictable {
+            self.evictable.insert(frame_id);
+        } else {
+            self.evictable.remove(&frame_id);
+        }
         // @stage 05 solution end
     }
 }
@@ -139,7 +154,7 @@ impl Replacer for Lru {
 impl Default for Lru {
     fn default() -> Self {
         // @stage 05 solution begin
-            todo!("stage 05: add LRU and 2Q and choose a victim")
+        Lru::new()
         // @stage 05 solution end
     }
 }
@@ -161,14 +176,18 @@ impl TwoQ {
     /// An empty 2Q policy at the default capacity.
     pub fn new() -> Self {
         // @stage 05 solution begin
-            todo!("stage 05: add LRU and 2Q and choose a victim")
+        TwoQ::with_capacity(TWO_Q_DEFAULT_CAPACITY)
         // @stage 05 solution end
     }
 
     /// An empty 2Q policy sized for `capacity` frames.
     pub fn with_capacity(capacity: usize) -> Self {
         // @stage 05 solution begin
-            todo!("stage 05: add LRU and 2Q and choose a victim")
+        TwoQ {
+            a1: VecDeque::with_capacity(capacity),
+            am: VecDeque::with_capacity(capacity),
+            evictable: HashSet::with_capacity(capacity),
+        }
         // @stage 05 solution end
     }
 }
@@ -177,25 +196,51 @@ impl TwoQ {
 impl Replacer for TwoQ {
     fn record_access(&mut self, frame_id: usize) {
         // @stage 05 solution begin
-            todo!("stage 05: add LRU and 2Q and choose a victim")
+        if self.am.contains(&frame_id) {
+            self.am.retain(|frame| *frame != frame_id);
+            self.am.push_back(frame_id);
+        } else if self.a1.contains(&frame_id) {
+            self.a1.retain(|frame| *frame != frame_id);
+            self.am.push_back(frame_id);
+        } else {
+            self.a1.push_back(frame_id);
+        }
         // @stage 05 solution end
     }
 
     fn pick_victim(&mut self) -> Option<usize> {
         // @stage 05 solution begin
-            todo!("stage 05: add LRU and 2Q and choose a victim")
+        let frame_id = self
+.a1
+.iter()
+.position(|frame| self.evictable.contains(frame))
+.and_then(|index| self.a1.remove(index))
+.or_else(|| {
+                self.am
+.iter()
+.position(|frame| self.evictable.contains(frame))
+.and_then(|index| self.am.remove(index))
+            })?;
+        self.evictable.remove(&frame_id);
+        Some(frame_id)
         // @stage 05 solution end
     }
 
     fn remove(&mut self, frame_id: usize) {
         // @stage 05 solution begin
-            todo!("stage 05: add LRU and 2Q and choose a victim")
+        self.a1.retain(|frame| *frame != frame_id);
+        self.am.retain(|frame| *frame != frame_id);
+        self.evictable.remove(&frame_id);
         // @stage 05 solution end
     }
 
     fn set_evictable(&mut self, frame_id: usize, evictable: bool) {
         // @stage 05 solution begin
-            todo!("stage 05: add LRU and 2Q and choose a victim")
+        if evictable {
+            self.evictable.insert(frame_id);
+        } else {
+            self.evictable.remove(&frame_id);
+        }
         // @stage 05 solution end
     }
 }
@@ -204,7 +249,7 @@ impl Replacer for TwoQ {
 impl Default for TwoQ {
     fn default() -> Self {
         // @stage 05 solution begin
-            todo!("stage 05: add LRU and 2Q and choose a victim")
+        TwoQ::new()
         // @stage 05 solution end
     }
 }
