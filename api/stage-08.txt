@@ -1,0 +1,248 @@
+const minidb::index::btree::node::BTREE_MAX_KEYS: usize = 254;
+const minidb::index::btree::node::BTREE_MIN_KEYS: usize = BTREE_MAX_KEYS / 2;
+const minidb::storage::page::PAGE_HEADER_SIZE: usize = 24;
+const minidb::storage::page::PAGE_SIZE: usize = 4096;
+enum minidb::error::Error { Io(std::io::Error), Corrupt(String), NotFound, Full, Invalid(String), TypeMismatch { expected: String, found: String, }, DuplicateKey, Transaction(String), Deadlock(Vec<u64>), NotSupported(String) }
+enum minidb::index::btree::node::NodeKind { Internal, Leaf }
+enum minidb::types::DataType { Boolean, Integer, Real, Text }
+enum minidb::types::Value { Null, Boolean(bool), Integer(i64), Real(f64), Text(String) }
+impl From<std::io::Error> for minidb::error::Error
+impl minidb::buffer::replacer::Replacer for minidb::buffer::replacer::Fifo
+impl minidb::buffer::replacer::Replacer for minidb::buffer::replacer::Lru
+impl minidb::buffer::replacer::Replacer for minidb::buffer::replacer::TwoQ
+impl minidb::index::Index for minidb::index::btree::tree::BTree
+impl minidb::index::Index for minidb::index::hash::HashIndex
+impl minidb::index::RangeIndex for minidb::index::btree::tree::BTree
+impl minidb::storage::disk::PageSource for minidb::buffer::pool::BufferPool
+impl minidb::storage::disk::PageSource for minidb::storage::disk::DiskManager
+impl std::default::Default for minidb::buffer::replacer::Fifo
+impl std::default::Default for minidb::buffer::replacer::Lru
+impl std::default::Default for minidb::buffer::replacer::TwoQ
+impl std::default::Default for minidb::catalog::Catalog
+impl std::default::Default for minidb::storage::heap::AccessCtx
+impl std::default::Default for minidb::storage::heap::FreeSpaceMap
+impl std::default::Default for minidb::storage::page::SlottedPage
+impl std::error::Error for minidb::error::Error
+impl std::fmt::Display for minidb::error::Error
+impl std::iter::Iterator for minidb::storage::heap::HeapScan
+impl std::ops::Drop for minidb::buffer::pool::PageGuard
+method minidb::buffer::pool::BufferPool::allocate(&self) -> Result<PageId>
+method minidb::buffer::pool::BufferPool::capacity(&self) -> usize
+method minidb::buffer::pool::BufferPool::fetch(&self, page_id: PageId) -> Result<PageGuard<'_>>
+method minidb::buffer::pool::BufferPool::flush(&self, page_id: PageId) -> Result<()>
+method minidb::buffer::pool::BufferPool::flush_all(&self) -> Result<()>
+method minidb::buffer::pool::BufferPool::hit_ratio(&self) -> f64
+method minidb::buffer::pool::BufferPool::new(source: Rc<dyn PageSource>, capacity: usize) -> Result<Self>
+method minidb::buffer::pool::BufferPool::new_page(&self) -> Result<PageGuard<'_>>
+method minidb::buffer::pool::BufferPool::page_count(&self) -> Result<u32>
+method minidb::buffer::pool::BufferPool::pinned_count(&self) -> usize
+method minidb::buffer::pool::BufferPool::read_page(&self, page_id: PageId) -> Result<[u8; PAGE_SIZE]>
+method minidb::buffer::pool::BufferPool::unpin(&self, page_id: PageId, dirty: bool) -> Result<()>
+method minidb::buffer::pool::BufferPool::with_replacer(source: Rc<dyn PageSource>, capacity: usize, replacer: Box<dyn Replacer>) -> Result<Self>
+method minidb::buffer::pool::BufferPool::write_page(&self, page_id: PageId, data: &[u8; PAGE_SIZE]) -> Result<()>
+method minidb::buffer::pool::PageGuard::data(&self) -> Ref<'_, [u8; PAGE_SIZE]>
+method minidb::buffer::pool::PageGuard::data_mut(&self) -> RefMut<'_, [u8; PAGE_SIZE]>
+method minidb::buffer::pool::PageGuard::drop(&mut self)
+method minidb::buffer::pool::PageGuard::frame_id(&self) -> usize
+method minidb::buffer::pool::PageGuard::lsn(&self) -> u64
+method minidb::buffer::pool::PageGuard::mark_dirty(&self)
+method minidb::buffer::pool::PageGuard::page_id(&self) -> PageId
+method minidb::buffer::pool::PageGuard::set_lsn(&self, lsn: u64)
+method minidb::buffer::replacer::Fifo::default() -> Self
+method minidb::buffer::replacer::Fifo::new() -> Self
+method minidb::buffer::replacer::Fifo::pick_victim(&mut self) -> Option<usize>
+method minidb::buffer::replacer::Fifo::record_access(&mut self, frame_id: usize)
+method minidb::buffer::replacer::Fifo::remove(&mut self, frame_id: usize)
+method minidb::buffer::replacer::Fifo::set_evictable(&mut self, frame_id: usize, evictable: bool)
+method minidb::buffer::replacer::Lru::default() -> Self
+method minidb::buffer::replacer::Lru::new() -> Self
+method minidb::buffer::replacer::Lru::pick_victim(&mut self) -> Option<usize>
+method minidb::buffer::replacer::Lru::record_access(&mut self, frame_id: usize)
+method minidb::buffer::replacer::Lru::remove(&mut self, frame_id: usize)
+method minidb::buffer::replacer::Lru::set_evictable(&mut self, frame_id: usize, evictable: bool)
+method minidb::buffer::replacer::Replacer::pick_victim(&mut self) -> Option<usize>
+method minidb::buffer::replacer::Replacer::record_access(&mut self, frame_id: usize)
+method minidb::buffer::replacer::Replacer::remove(&mut self, frame_id: usize)
+method minidb::buffer::replacer::Replacer::set_evictable(&mut self, frame_id: usize, evictable: bool)
+method minidb::buffer::replacer::TwoQ::default() -> Self
+method minidb::buffer::replacer::TwoQ::new() -> Self
+method minidb::buffer::replacer::TwoQ::pick_victim(&mut self) -> Option<usize>
+method minidb::buffer::replacer::TwoQ::record_access(&mut self, frame_id: usize)
+method minidb::buffer::replacer::TwoQ::remove(&mut self, frame_id: usize)
+method minidb::buffer::replacer::TwoQ::set_evictable(&mut self, frame_id: usize, evictable: bool)
+method minidb::buffer::replacer::TwoQ::with_capacity(capacity: usize) -> Self
+method minidb::catalog::Catalog::create_index(&mut self, table: TableId, name: &str, column: usize, root_page: PageId) -> Result<()>
+method minidb::catalog::Catalog::create_table(&mut self, name: &str, schema: Schema, root_page: PageId) -> Result<TableId>
+method minidb::catalog::Catalog::default() -> Self
+method minidb::catalog::Catalog::index(&self, table: TableId, name: &str) -> Option<&IndexInfo>
+method minidb::catalog::Catalog::new() -> Self
+method minidb::catalog::Catalog::set_root_page(&mut self, table: TableId, root_page: PageId) -> Result<()>
+method minidb::catalog::Catalog::table(&self, name: &str) -> Option<&TableInfo>
+method minidb::catalog::Catalog::table_by_id(&self, id: TableId) -> Option<&TableInfo>
+method minidb::catalog::Catalog::tables(&self) -> Vec<&TableInfo>
+method minidb::catalog::IndexInfo::new(name: &str, table: TableId, column: usize, root_page: PageId) -> Self
+method minidb::catalog::TableId::new(value: u32) -> Self
+method minidb::catalog::TableId::value(self) -> u32
+method minidb::catalog::TableInfo::id(&self) -> TableId
+method minidb::catalog::TableInfo::indexes(&self) -> &[IndexInfo]
+method minidb::catalog::TableInfo::name(&self) -> &str
+method minidb::catalog::TableInfo::new(id: TableId, name: &str, schema: Schema, root_page: PageId) -> Self
+method minidb::catalog::TableInfo::root_page(&self) -> PageId
+method minidb::catalog::TableInfo::schema(&self) -> &Schema
+method minidb::db::Database::catalog(&self) -> &Rc<RefCell<Catalog>>
+method minidb::db::Database::create_table(&self, name: &str, schema: Schema) -> Result<TableId>
+method minidb::db::Database::open(path: &std::path::Path) -> Result<Self>
+method minidb::db::Database::table(&self, name: &str) -> Option<TableInfo>
+method minidb::error::Error::fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result
+method minidb::error::Error::from(error: std::io::Error) -> Self
+method minidb::index::Index::get(&self, key: &[u8]) -> Result<Vec<RecordId>>
+method minidb::index::Index::insert(&mut self, key: &[u8], rid: RecordId) -> Result<()>
+method minidb::index::Index::remove(&mut self, key: &[u8], rid: RecordId) -> Result<bool>
+method minidb::index::RangeIndex::range(&self, start: Option<&[u8]>, end: Option<&[u8]>) -> Result<Vec<(Vec<u8>, RecordId)>>
+method minidb::index::btree::node::Node::as_bytes(&self) -> &[u8; PAGE_SIZE]
+method minidb::index::btree::node::Node::child(&self, index: usize) -> Result<PageId>
+method minidb::index::btree::node::Node::from_bytes(bytes: [u8; PAGE_SIZE]) -> Self
+method minidb::index::btree::node::Node::key(&self, index: usize) -> Result<&[u8]>
+method minidb::index::btree::node::Node::key_count(&self) -> usize
+method minidb::index::btree::node::Node::kind(&self) -> NodeKind
+method minidb::index::btree::node::Node::leftmost(&self) -> Result<PageId>
+method minidb::index::btree::node::Node::new(kind: NodeKind) -> Self
+method minidb::index::btree::node::Node::next_leaf(&self) -> Option<PageId>
+method minidb::index::btree::node::Node::push_internal(&mut self, key: &[u8], child: PageId) -> Result<()>
+method minidb::index::btree::node::Node::push_leaf(&mut self, key: &[u8], rid: RecordId) -> Result<()>
+method minidb::index::btree::node::Node::rid(&self, index: usize) -> Result<RecordId>
+method minidb::index::btree::node::Node::set_leftmost(&mut self, child: PageId)
+method minidb::index::btree::node::Node::set_next_leaf(&mut self, next: Option<PageId>)
+method minidb::index::btree::tree::BTree::create(source: Rc<dyn PageSource>) -> Result<Self>
+method minidb::index::btree::tree::BTree::get(&self, key: &[u8]) -> Result<Vec<RecordId>>
+method minidb::index::btree::tree::BTree::insert(&mut self, key: &[u8], rid: RecordId) -> Result<()>
+method minidb::index::btree::tree::BTree::open(source: Rc<dyn PageSource>, root: PageId) -> Result<Self>
+method minidb::index::btree::tree::BTree::range(&self, start: Option<&[u8]>, end: Option<&[u8]>) -> Result<Vec<(Vec<u8>, RecordId)>>
+method minidb::index::btree::tree::BTree::remove(&mut self, key: &[u8], rid: RecordId) -> Result<bool>
+method minidb::index::btree::tree::BTree::root(&self) -> PageId
+method minidb::index::btree::tree::BTree::with_max_keys(source: Rc<dyn PageSource>, max_keys: usize) -> Result<Self>
+method minidb::index::hash::HashIndex::bucket_count(&self) -> usize
+method minidb::index::hash::HashIndex::get(&self, key: &[u8]) -> Result<Vec<RecordId>>
+method minidb::index::hash::HashIndex::insert(&mut self, key: &[u8], rid: RecordId) -> Result<()>
+method minidb::index::hash::HashIndex::load_factor(&self) -> f64
+method minidb::index::hash::HashIndex::new(source: Rc<dyn PageSource>, bucket_count: usize) -> Result<Self>
+method minidb::index::hash::HashIndex::remove(&mut self, key: &[u8], rid: RecordId) -> Result<bool>
+method minidb::storage::disk::DiskManager::allocate(&self) -> Result<PageId>
+method minidb::storage::disk::DiskManager::open(path: &Path) -> Result<Self>
+method minidb::storage::disk::DiskManager::page_count(&self) -> Result<u32>
+method minidb::storage::disk::DiskManager::path(&self) -> &Path
+method minidb::storage::disk::DiskManager::read_page(&self, page_id: PageId) -> Result<[u8; PAGE_SIZE]>
+method minidb::storage::disk::DiskManager::sync(&self) -> Result<()>
+method minidb::storage::disk::DiskManager::write_page(&self, page_id: PageId, data: &[u8; PAGE_SIZE]) -> Result<()>
+method minidb::storage::disk::PageSource::allocate(&self) -> Result<PageId>
+method minidb::storage::disk::PageSource::page_count(&self) -> Result<u32>
+method minidb::storage::disk::PageSource::read_page(&self, page_id: PageId) -> Result<[u8; PAGE_SIZE]>
+method minidb::storage::disk::PageSource::write_page(&self, page_id: PageId, data: &[u8; PAGE_SIZE]) -> Result<()>
+method minidb::storage::heap::AccessCtx::default() -> Self
+method minidb::storage::heap::AccessCtx::new() -> Self
+method minidb::storage::heap::FreeSpaceMap::default() -> Self
+method minidb::storage::heap::FreeSpaceMap::free_space(&self, page_id: PageId) -> Option<usize>
+method minidb::storage::heap::FreeSpaceMap::new() -> Self
+method minidb::storage::heap::FreeSpaceMap::remove(&mut self, page_id: PageId)
+method minidb::storage::heap::FreeSpaceMap::update(&mut self, page_id: PageId, free: usize)
+method minidb::storage::heap::HeapFile::create(source: Rc<dyn PageSource>) -> Result<Self>
+method minidb::storage::heap::HeapFile::delete(&self, ctx: &AccessCtx, rid: RecordId) -> Result<bool>
+method minidb::storage::heap::HeapFile::first_page(&self) -> PageId
+method minidb::storage::heap::HeapFile::get(&self, ctx: &AccessCtx, rid: RecordId) -> Result<Vec<u8>>
+method minidb::storage::heap::HeapFile::insert(&self, ctx: &AccessCtx, tuple: &[u8]) -> Result<RecordId>
+method minidb::storage::heap::HeapFile::open(source: Rc<dyn PageSource>, first_page: PageId) -> Result<Self>
+method minidb::storage::heap::HeapFile::scan(&self, ctx: &AccessCtx) -> Result<HeapScan>
+method minidb::storage::heap::HeapScan::next(&mut self) -> Option<Self::Item>
+method minidb::storage::page::PageId::new(value: u32) -> Self
+method minidb::storage::page::PageId::value(self) -> u32
+method minidb::storage::page::RecordId::new(page: PageId, slot: SlotId) -> Self
+method minidb::storage::page::SlotId::new(value: u16) -> Self
+method minidb::storage::page::SlotId::value(self) -> u16
+method minidb::storage::page::SlottedPage::as_bytes(&self) -> &[u8; PAGE_SIZE]
+method minidb::storage::page::SlottedPage::as_bytes_mut(&mut self) -> &mut [u8; PAGE_SIZE]
+method minidb::storage::page::SlottedPage::compact(&mut self) -> Result<()>
+method minidb::storage::page::SlottedPage::default() -> Self
+method minidb::storage::page::SlottedPage::delete(&mut self, slot: SlotId) -> Result<bool>
+method minidb::storage::page::SlottedPage::free_space(&self) -> usize
+method minidb::storage::page::SlottedPage::from_bytes(bytes: [u8; PAGE_SIZE]) -> Self
+method minidb::storage::page::SlottedPage::get(&self, slot: SlotId) -> Result<&[u8]>
+method minidb::storage::page::SlottedPage::insert(&mut self, tuple: &[u8]) -> Result<SlotId>
+method minidb::storage::page::SlottedPage::live_count(&self) -> usize
+method minidb::storage::page::SlottedPage::new() -> Self
+method minidb::storage::page::SlottedPage::page_lsn(&self) -> u64
+method minidb::storage::page::SlottedPage::set_page_lsn(&mut self, lsn: u64)
+method minidb::tuple::Tuple::decode(schema: &Schema, bytes: &[u8]) -> Result<Tuple>
+method minidb::tuple::Tuple::encode(&self, schema: &Schema) -> Result<Vec<u8>>
+method minidb::tuple::Tuple::new(values: Vec<Value>) -> Self
+method minidb::types::Column::new(name: &str, data_type: DataType, nullable: bool) -> Self
+method minidb::types::DataType::fixed_width(self) -> Option<usize>
+method minidb::types::Schema::column(&self, name: &str) -> Option<usize>
+method minidb::types::Schema::is_empty(&self) -> bool
+method minidb::types::Schema::len(&self) -> usize
+method minidb::types::Schema::new(columns: Vec<Column>) -> Self
+method minidb::types::Value::data_type(&self) -> Option<DataType>
+method minidb::types::Value::is_null(&self) -> bool
+mod minidb::buffer
+mod minidb::buffer::pool
+mod minidb::buffer::replacer
+mod minidb::catalog
+mod minidb::db
+mod minidb::error
+mod minidb::index
+mod minidb::index::btree
+mod minidb::index::btree::node
+mod minidb::index::btree::tree
+mod minidb::index::hash
+mod minidb::storage
+mod minidb::storage::disk
+mod minidb::storage::heap
+mod minidb::storage::page
+mod minidb::tuple
+mod minidb::types
+struct minidb::buffer::pool::BufferPool
+struct minidb::buffer::pool::PageGuard<'a>
+struct minidb::buffer::replacer::Fifo
+struct minidb::buffer::replacer::Lru
+struct minidb::buffer::replacer::TwoQ
+struct minidb::catalog::Catalog
+struct minidb::catalog::IndexInfo { name: String, table: TableId, column: usize, root_page: PageId }
+struct minidb::catalog::TableId(u32)
+struct minidb::catalog::TableInfo
+struct minidb::db::Database
+struct minidb::index::btree::node::Node
+struct minidb::index::btree::tree::BTree
+struct minidb::index::hash::HashIndex
+struct minidb::storage::disk::DiskManager
+struct minidb::storage::heap::AccessCtx
+struct minidb::storage::heap::FreeSpaceMap { pages: BTreeMap<PageId, usize> }
+struct minidb::storage::heap::HeapFile
+struct minidb::storage::heap::HeapScan
+struct minidb::storage::page::PageId(u32)
+struct minidb::storage::page::RecordId { page: PageId, slot: SlotId }
+struct minidb::storage::page::SlotId(u16)
+struct minidb::storage::page::SlottedPage
+struct minidb::tuple::Tuple { values: Vec<Value> }
+struct minidb::types::Column { name: String, data_type: DataType, nullable: bool }
+struct minidb::types::Schema { columns: Vec<Column> }
+trait minidb::buffer::replacer::Replacer
+trait minidb::index::Index
+trait minidb::index::RangeIndex
+trait minidb::storage::disk::PageSource
+type minidb::error::Result<T> = std::result::Result<T, Error>;
+use buffer::pool::{BufferPool, PageGuard}
+use buffer::replacer::{Fifo, Replacer}
+use buffer::replacer::{Lru, TwoQ}
+use catalog::IndexInfo
+use catalog::{Catalog, TableId, TableInfo}
+use db::Database
+use error::{Error, Result}
+use index::Index
+use index::RangeIndex
+use index::btree::node::{Node, NodeKind}
+use index::btree::tree::BTree
+use index::hash::HashIndex
+use storage::disk::{DiskManager, PageSource}
+use storage::heap::{AccessCtx, FreeSpaceMap, HeapFile}
+use storage::page::{PageId, RecordId, SlotId, SlottedPage, PAGE_SIZE}
+use tuple::Tuple
+use types::{Column, DataType, Schema, Value}
