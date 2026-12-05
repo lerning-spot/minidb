@@ -43,7 +43,12 @@ impl LockManager {
     /// An empty lock table.
     pub fn new() -> Self {
         // @stage 15 solution begin
-            todo!("stage 15: manage transactions, locks and deadlocks")
+        LockManager {
+            holders: RefCell::new(BTreeMap::new()),
+            waits_for: RefCell::new(WaitsFor::new()),
+            waits: RefCell::new(BTreeMap::new()),
+            transactions: None,
+        }
         // @stage 15 solution end
     }
 
@@ -55,7 +60,10 @@ impl LockManager {
     /// [`TxnState::Aborted`]: crate::txn::TxnState::Aborted
     pub fn with_transactions(self, transactions: Rc<TxnManager>) -> Self {
         // @stage 15 solution begin
-            todo!("stage 15: manage transactions, locks and deadlocks")
+        LockManager {
+            transactions: Some(transactions),
+..self
+        }
         // @stage 15 solution end
     }
 
@@ -70,28 +78,106 @@ impl LockManager {
     /// the victim also moves to `Aborted`; otherwise the caller must abort it.
     pub fn acquire(&self, txn: TxnId, resource: &str, mode: LockMode) -> Result<()> {
         // @stage 15 solution begin
-            todo!("stage 15: manage transactions, locks and deadlocks")
+        enum Outcome {
+            Granted,
+            Conflict(Vec<(TxnId, LockMode)>),
+        }
+
+        let outcome = {
+            let mut holders = self.holders.borrow_mut();
+            let entry = holders.entry(resource.to_string()).or_default();
+            if entry.is_empty() {
+                entry.push((txn, mode));
+                Outcome::Granted
+            } else if let Some(position) = entry.iter().position(|(holder, _)| *holder == txn) {
+                let held = entry[position].1;
+                if held == mode || held == LockMode::Exclusive {
+                    Outcome::Granted
+                } else if mode == LockMode::Exclusive && entry.len() == 1 {
+                    entry[position].1 = LockMode::Exclusive;
+                    Outcome::Granted
+                } else {
+                    Outcome::Conflict(
+                        entry
+.iter()
+.copied()
+.filter(|(holder, _)| *holder != txn)
+.collect(),
+                    )
+                }
+            } else if mode == LockMode::Shared
+                && entry.iter().all(|(_, held)| *held == LockMode::Shared)
+            {
+                entry.push((txn, mode));
+                Outcome::Granted
+            } else {
+                Outcome::Conflict(entry.clone())
+            }
+        };
+
+        match outcome {
+            Outcome::Granted => {
+                self.clear_wait_for(txn, resource);
+                self.refresh_resource(resource);
+                Ok(())
+            }
+            Outcome::Conflict(blockers) => {
+                self.record_wait(txn, resource, mode, &blockers);
+                let cycle = self.waits_for.borrow().find_cycle();
+                if let Some(cycle) = cycle {
+                    let victim = cycle.iter().copied().max().unwrap_or(txn);
+                    self.abort_locks(victim);
+                    return Err(crate::error::Error::Deadlock(cycle));
+                }
+                Err(crate::error::Error::Transaction(format!(
+                    "transaction {txn} is waiting for {resource}"
+                )))
+            }
+        }
         // @stage 15 solution end
     }
 
     /// Release one lock.
     pub fn release(&self, txn: TxnId, resource: &str) -> Result<()> {
         // @stage 15 solution begin
-            todo!("stage 15: manage transactions, locks and deadlocks")
+        let mut holders = self.holders.borrow_mut();
+        let entry = holders
+.get_mut(resource)
+.ok_or(crate::error::Error::NotFound)?;
+        let position = entry
+.iter()
+.position(|(holder, _)| *holder == txn)
+.ok_or(crate::error::Error::NotFound)?;
+        entry.remove(position);
+        if entry.is_empty() {
+            holders.remove(resource);
+        }
+        drop(holders);
+        self.refresh_resource(resource);
+        Ok(())
         // @stage 15 solution end
     }
 
     /// Release every lock the transaction holds (commit or abort).
     pub fn release_all(&self, txn: TxnId) {
         // @stage 15 solution begin
-            todo!("stage 15: manage transactions, locks and deadlocks")
+        self.holders.borrow_mut().retain(|_, entry| {
+            entry.retain(|(holder, _)| *holder != txn);
+            !entry.is_empty()
+        });
+        self.waits.borrow_mut().remove(&txn);
+        self.refresh_all();
         // @stage 15 solution end
     }
 
     /// The transactions currently holding a resource.
     pub fn holders(&self, resource: &str) -> Vec<(TxnId, LockMode)> {
         // @stage 15 solution begin
-            todo!("stage 15: manage transactions, locks and deadlocks")
+        self.holders
+.borrow()
+.get(resource)
+.cloned()
+.unwrap_or_default()
         // @stage 15 solution end
     }
 
@@ -208,7 +294,10 @@ impl LockManager {
     /// Drop every lock and waiting edge of an aborted victim.
     fn abort_locks(&self, victim: TxnId) {
         // @stage 15 solution begin
-            todo!("stage 15: manage transactions, locks and deadlocks")
+        self.release_all(victim);
+        if let Some(transactions) = &self.transactions {
+            let _ = transactions.abort(victim);
+        }
         // @stage 15 solution end
     }
 }
@@ -217,7 +306,7 @@ impl LockManager {
 impl Default for LockManager {
     fn default() -> Self {
         // @stage 15 solution begin
-            todo!("stage 15: manage transactions, locks and deadlocks")
+        LockManager::new()
         // @stage 15 solution end
     }
 }

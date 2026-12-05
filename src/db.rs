@@ -118,7 +118,7 @@ impl Database {
     /// Begin a transaction.
     pub fn begin(&self) -> Result<TxnId> {
         // @stage 15 solution begin
-            todo!("stage 15: manage transactions, locks and deadlocks")
+        Ok(self.transactions.get_or_init(TxnManager::new).begin())
         // @stage 15 solution end
     }
 
@@ -126,7 +126,10 @@ impl Database {
     /// Commit a transaction begun through this database.
     pub fn commit(&self, id: TxnId) -> Result<()> {
         // @stage 15 solution begin
-            todo!("stage 15: manage transactions, locks and deadlocks")
+        self.transactions
+.get()
+.ok_or(crate::error::Error::NotFound)?
+.commit(id)
         // @stage 15 solution end
     }
 
@@ -134,7 +137,10 @@ impl Database {
     /// Abort a transaction begun through this database.
     pub fn abort(&self, id: TxnId) -> Result<()> {
         // @stage 15 solution begin
-            todo!("stage 15: manage transactions, locks and deadlocks")
+        self.transactions
+.get()
+.ok_or(crate::error::Error::NotFound)?
+.abort(id)
         // @stage 15 solution end
     }
 

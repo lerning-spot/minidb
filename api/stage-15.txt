@@ -1,0 +1,467 @@
+const minidb::index::btree::node::BTREE_MAX_KEYS: usize = 254;
+const minidb::index::btree::node::BTREE_MIN_KEYS: usize = BTREE_MAX_KEYS / 2;
+const minidb::storage::page::PAGE_HEADER_SIZE: usize = 24;
+const minidb::storage::page::PAGE_SIZE: usize = 4096;
+enum minidb::error::Error { Io(std::io::Error), Corrupt(String), NotFound, Full, Invalid(String), TypeMismatch { expected: String, found: String, }, DuplicateKey, Transaction(String), Deadlock(Vec<u64>), NotSupported(String) }
+enum minidb::exec::aggregate::AggregateFunc { Count, Sum, Min, Max, Avg }
+enum minidb::exec::expr::BinaryOp { Add, Sub, Mul, Div, Eq, NotEq, Lt, LtEq, Gt, GtEq, And, Or }
+enum minidb::exec::expr::Expr { Column(usize), Literal(Value), Binary { left: Box<Expr>, op: BinaryOp, right: Box<Expr>, }, IsNull(Box<Expr>), Not(Box<Expr>) }
+enum minidb::index::btree::node::NodeKind { Internal, Leaf }
+enum minidb::optimizer::access::AccessKind { SeqScan, IndexScan { index: String, } }
+enum minidb::plan::logical::LogicalPlan { Scan { table: TableId, }, Filter { input: Box<LogicalPlan>, predicate: Expr, }, Project { input: Box<LogicalPlan>, exprs: Vec<Expr>, schema: Schema, }, Join { left: Box<LogicalPlan>, right: Box<LogicalPlan>, kind: JoinKind, predicate: Expr, }, Aggregate { input: Box<LogicalPlan>, group_by: Vec<usize>, aggregates: Vec<AggregateExpr>, }, Sort { input: Box<LogicalPlan>, keys: Vec<SortKey>, }, Insert { table: TableId, input: Box<LogicalPlan>, }, Delete { table: TableId, input: Box<LogicalPlan>, } }
+enum minidb::plan::physical::JoinKind { NestedLoop, BlockNestedLoop, IndexNestedLoop, Hash, SortMerge }
+enum minidb::plan::physical::PhysicalPlan { SeqScan { table: TableId, }, IndexScan { table: TableId, index: String, start: Option<Vec<u8>>, end: Option<Vec<u8>>, }, Filter { input: Box<PhysicalPlan>, predicate: Expr, }, Project { input: Box<PhysicalPlan>, exprs: Vec<Expr>, schema: Schema, }, Sort { input: Box<PhysicalPlan>, keys: Vec<SortKey>, buffer_pages: usize, }, Aggregate { input: Box<PhysicalPlan>, group_by: Vec<usize>, aggregates: Vec<AggregateExpr>, }, Join { left: Box<PhysicalPlan>, right: Box<PhysicalPlan>, kind: JoinKind, left_key: usize, right_key: usize, predicate: Expr, }, Insert { table: TableId, input: Box<PhysicalPlan>, }, Delete { table: TableId, input: Box<PhysicalPlan>, } }
+enum minidb::txn::TxnState { Active, Committed, Aborted }
+enum minidb::txn::lock::LockMode { Shared, Exclusive }
+enum minidb::types::DataType { Boolean, Integer, Real, Text }
+enum minidb::types::Value { Null, Boolean(bool), Integer(i64), Real(f64), Text(String) }
+fn minidb::optimizer::access::choose_access_path(table: &TableInfo, predicate: &Expr, stats: &TableStats) -> AccessPath
+fn minidb::optimizer::join_order::dp_join_order(relations: &[JoinRelation], predicate: &Expr, cost: &CostModel, stats: &[TableStats]) -> Result<PhysicalPlan>
+fn minidb::optimizer::rewrite::prune_columns(plan: LogicalPlan, needed: &[usize]) -> LogicalPlan
+fn minidb::optimizer::rewrite::pushdown(plan: LogicalPlan) -> LogicalPlan
+fn minidb::optimizer::stats::analyze(heap: &HeapFile, schema: &Schema, ctx: &AccessCtx) -> Result<TableStats>
+fn minidb::plan::logical::build(plan: &LogicalPlan, catalog: &Catalog) -> Result<PhysicalPlan>
+impl From<std::io::Error> for minidb::error::Error
+impl minidb::buffer::replacer::Replacer for minidb::buffer::replacer::Fifo
+impl minidb::buffer::replacer::Replacer for minidb::buffer::replacer::Lru
+impl minidb::buffer::replacer::Replacer for minidb::buffer::replacer::TwoQ
+impl minidb::exec::Executor for minidb::exec::aggregate::HashAggregate
+impl minidb::exec::Executor for minidb::exec::filter::Filter
+impl minidb::exec::Executor for minidb::exec::join::block_nl::BlockNestedLoopJoin
+impl minidb::exec::Executor for minidb::exec::join::hash::HashJoin
+impl minidb::exec::Executor for minidb::exec::join::index_nl::IndexNestedLoopJoin
+impl minidb::exec::Executor for minidb::exec::join::nested_loop::NestedLoopJoin
+impl minidb::exec::Executor for minidb::exec::join::sort_merge::SortMergeJoin
+impl minidb::exec::Executor for minidb::exec::modify::Delete
+impl minidb::exec::Executor for minidb::exec::modify::Insert
+impl minidb::exec::Executor for minidb::exec::project::Project
+impl minidb::exec::Executor for minidb::exec::scan::IndexScan
+impl minidb::exec::Executor for minidb::exec::scan::SeqScan
+impl minidb::exec::Executor for minidb::exec::sort::ExternalSort
+impl minidb::index::Index for minidb::index::btree::tree::BTree
+impl minidb::index::Index for minidb::index::hash::HashIndex
+impl minidb::index::RangeIndex for minidb::index::btree::tree::BTree
+impl minidb::storage::disk::PageSource for minidb::buffer::pool::BufferPool
+impl minidb::storage::disk::PageSource for minidb::storage::disk::DiskManager
+impl std::default::Default for minidb::buffer::replacer::Fifo
+impl std::default::Default for minidb::buffer::replacer::Lru
+impl std::default::Default for minidb::buffer::replacer::TwoQ
+impl std::default::Default for minidb::catalog::Catalog
+impl std::default::Default for minidb::optimizer::cost::CostModel
+impl std::default::Default for minidb::storage::heap::AccessCtx
+impl std::default::Default for minidb::storage::heap::FreeSpaceMap
+impl std::default::Default for minidb::storage::page::SlottedPage
+impl std::default::Default for minidb::txn::TxnManager
+impl std::default::Default for minidb::txn::deadlock::WaitsFor
+impl std::default::Default for minidb::txn::lock::LockManager
+impl std::error::Error for minidb::error::Error
+impl std::fmt::Display for minidb::error::Error
+impl std::iter::Iterator for minidb::storage::heap::HeapScan
+impl std::ops::Drop for minidb::buffer::pool::PageGuard
+method minidb::buffer::pool::BufferPool::allocate(&self) -> Result<PageId>
+method minidb::buffer::pool::BufferPool::capacity(&self) -> usize
+method minidb::buffer::pool::BufferPool::fetch(&self, page_id: PageId) -> Result<PageGuard<'_>>
+method minidb::buffer::pool::BufferPool::flush(&self, page_id: PageId) -> Result<()>
+method minidb::buffer::pool::BufferPool::flush_all(&self) -> Result<()>
+method minidb::buffer::pool::BufferPool::hit_ratio(&self) -> f64
+method minidb::buffer::pool::BufferPool::new(source: Rc<dyn PageSource>, capacity: usize) -> Result<Self>
+method minidb::buffer::pool::BufferPool::new_page(&self) -> Result<PageGuard<'_>>
+method minidb::buffer::pool::BufferPool::page_count(&self) -> Result<u32>
+method minidb::buffer::pool::BufferPool::pinned_count(&self) -> usize
+method minidb::buffer::pool::BufferPool::read_page(&self, page_id: PageId) -> Result<[u8; PAGE_SIZE]>
+method minidb::buffer::pool::BufferPool::unpin(&self, page_id: PageId, dirty: bool) -> Result<()>
+method minidb::buffer::pool::BufferPool::with_replacer(source: Rc<dyn PageSource>, capacity: usize, replacer: Box<dyn Replacer>) -> Result<Self>
+method minidb::buffer::pool::BufferPool::write_page(&self, page_id: PageId, data: &[u8; PAGE_SIZE]) -> Result<()>
+method minidb::buffer::pool::PageGuard::data(&self) -> Ref<'_, [u8; PAGE_SIZE]>
+method minidb::buffer::pool::PageGuard::data_mut(&self) -> RefMut<'_, [u8; PAGE_SIZE]>
+method minidb::buffer::pool::PageGuard::drop(&mut self)
+method minidb::buffer::pool::PageGuard::frame_id(&self) -> usize
+method minidb::buffer::pool::PageGuard::lsn(&self) -> u64
+method minidb::buffer::pool::PageGuard::mark_dirty(&self)
+method minidb::buffer::pool::PageGuard::page_id(&self) -> PageId
+method minidb::buffer::pool::PageGuard::set_lsn(&self, lsn: u64)
+method minidb::buffer::replacer::Fifo::default() -> Self
+method minidb::buffer::replacer::Fifo::new() -> Self
+method minidb::buffer::replacer::Fifo::pick_victim(&mut self) -> Option<usize>
+method minidb::buffer::replacer::Fifo::record_access(&mut self, frame_id: usize)
+method minidb::buffer::replacer::Fifo::remove(&mut self, frame_id: usize)
+method minidb::buffer::replacer::Fifo::set_evictable(&mut self, frame_id: usize, evictable: bool)
+method minidb::buffer::replacer::Lru::default() -> Self
+method minidb::buffer::replacer::Lru::new() -> Self
+method minidb::buffer::replacer::Lru::pick_victim(&mut self) -> Option<usize>
+method minidb::buffer::replacer::Lru::record_access(&mut self, frame_id: usize)
+method minidb::buffer::replacer::Lru::remove(&mut self, frame_id: usize)
+method minidb::buffer::replacer::Lru::set_evictable(&mut self, frame_id: usize, evictable: bool)
+method minidb::buffer::replacer::Replacer::pick_victim(&mut self) -> Option<usize>
+method minidb::buffer::replacer::Replacer::record_access(&mut self, frame_id: usize)
+method minidb::buffer::replacer::Replacer::remove(&mut self, frame_id: usize)
+method minidb::buffer::replacer::Replacer::set_evictable(&mut self, frame_id: usize, evictable: bool)
+method minidb::buffer::replacer::TwoQ::default() -> Self
+method minidb::buffer::replacer::TwoQ::new() -> Self
+method minidb::buffer::replacer::TwoQ::pick_victim(&mut self) -> Option<usize>
+method minidb::buffer::replacer::TwoQ::record_access(&mut self, frame_id: usize)
+method minidb::buffer::replacer::TwoQ::remove(&mut self, frame_id: usize)
+method minidb::buffer::replacer::TwoQ::set_evictable(&mut self, frame_id: usize, evictable: bool)
+method minidb::buffer::replacer::TwoQ::with_capacity(capacity: usize) -> Self
+method minidb::catalog::Catalog::create_index(&mut self, table: TableId, name: &str, column: usize, root_page: PageId) -> Result<()>
+method minidb::catalog::Catalog::create_table(&mut self, name: &str, schema: Schema, root_page: PageId) -> Result<TableId>
+method minidb::catalog::Catalog::default() -> Self
+method minidb::catalog::Catalog::index(&self, table: TableId, name: &str) -> Option<&IndexInfo>
+method minidb::catalog::Catalog::new() -> Self
+method minidb::catalog::Catalog::set_root_page(&mut self, table: TableId, root_page: PageId) -> Result<()>
+method minidb::catalog::Catalog::set_stats(&mut self, table: TableId, stats: TableStats) -> Result<()>
+method minidb::catalog::Catalog::table(&self, name: &str) -> Option<&TableInfo>
+method minidb::catalog::Catalog::table_by_id(&self, id: TableId) -> Option<&TableInfo>
+method minidb::catalog::Catalog::tables(&self) -> Vec<&TableInfo>
+method minidb::catalog::IndexInfo::new(name: &str, table: TableId, column: usize, root_page: PageId) -> Self
+method minidb::catalog::TableId::new(value: u32) -> Self
+method minidb::catalog::TableId::value(self) -> u32
+method minidb::catalog::TableInfo::id(&self) -> TableId
+method minidb::catalog::TableInfo::indexes(&self) -> &[IndexInfo]
+method minidb::catalog::TableInfo::name(&self) -> &str
+method minidb::catalog::TableInfo::new(id: TableId, name: &str, schema: Schema, root_page: PageId) -> Self
+method minidb::catalog::TableInfo::root_page(&self) -> PageId
+method minidb::catalog::TableInfo::schema(&self) -> &Schema
+method minidb::catalog::TableInfo::stats(&self) -> Option<&TableStats>
+method minidb::db::Database::abort(&self, id: TxnId) -> Result<()>
+method minidb::db::Database::begin(&self) -> Result<TxnId>
+method minidb::db::Database::catalog(&self) -> &Rc<RefCell<Catalog>>
+method minidb::db::Database::commit(&self, id: TxnId) -> Result<()>
+method minidb::db::Database::create_table(&self, name: &str, schema: Schema) -> Result<TableId>
+method minidb::db::Database::open(path: &std::path::Path) -> Result<Self>
+method minidb::db::Database::run(&self, plan: &PhysicalPlan) -> Result<Vec<Tuple>>
+method minidb::db::Database::table(&self, name: &str) -> Option<TableInfo>
+method minidb::error::Error::fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result
+method minidb::error::Error::from(error: std::io::Error) -> Self
+method minidb::exec::ExecCtx::access(&self) -> &AccessCtx
+method minidb::exec::ExecCtx::catalog(&self) -> &Rc<RefCell<Catalog>>
+method minidb::exec::ExecCtx::new(pool: Rc<BufferPool>, catalog: Rc<RefCell<Catalog>>) -> Self
+method minidb::exec::ExecCtx::pool(&self) -> &Rc<BufferPool>
+method minidb::exec::ExecCtx::transaction(&self) -> Option<TxnId>
+method minidb::exec::ExecCtx::with_locks(self, locks: Rc<LockManager>) -> Self
+method minidb::exec::ExecCtx::with_transaction(self, txn: TxnId) -> Self
+method minidb::exec::Executor::close(&mut self, ctx: &ExecCtx) -> Result<()>
+method minidb::exec::Executor::next(&mut self, ctx: &ExecCtx) -> Result<Option<Tuple>>
+method minidb::exec::Executor::open(&mut self, ctx: &ExecCtx) -> Result<()>
+method minidb::exec::aggregate::HashAggregate::close(&mut self, ctx: &ExecCtx) -> Result<()>
+method minidb::exec::aggregate::HashAggregate::new(child: Box<dyn Executor>, group_by: Vec<usize>, aggregates: Vec<AggregateExpr>) -> Self
+method minidb::exec::aggregate::HashAggregate::next(&mut self, ctx: &ExecCtx) -> Result<Option<Tuple>>
+method minidb::exec::aggregate::HashAggregate::open(&mut self, ctx: &ExecCtx) -> Result<()>
+method minidb::exec::expr::Expr::eval(&self, tuple: &Tuple, schema: &Schema) -> Result<Value>
+method minidb::exec::filter::Filter::close(&mut self, ctx: &ExecCtx) -> Result<()>
+method minidb::exec::filter::Filter::new(child: Box<dyn Executor>, predicate: Expr) -> Self
+method minidb::exec::filter::Filter::next(&mut self, ctx: &ExecCtx) -> Result<Option<Tuple>>
+method minidb::exec::filter::Filter::open(&mut self, ctx: &ExecCtx) -> Result<()>
+method minidb::exec::join::block_nl::BlockNestedLoopJoin::close(&mut self, ctx: &ExecCtx) -> Result<()>
+method minidb::exec::join::block_nl::BlockNestedLoopJoin::new(left: Box<dyn Executor>, right: Box<dyn Executor>, predicate: Expr, block_pages: usize) -> Self
+method minidb::exec::join::block_nl::BlockNestedLoopJoin::next(&mut self, ctx: &ExecCtx) -> Result<Option<Tuple>>
+method minidb::exec::join::block_nl::BlockNestedLoopJoin::open(&mut self, ctx: &ExecCtx) -> Result<()>
+method minidb::exec::join::hash::HashJoin::close(&mut self, ctx: &ExecCtx) -> Result<()>
+method minidb::exec::join::hash::HashJoin::new(left: Box<dyn Executor>, right: Box<dyn Executor>, left_key: usize, right_key: usize, predicate: Expr) -> Self
+method minidb::exec::join::hash::HashJoin::next(&mut self, ctx: &ExecCtx) -> Result<Option<Tuple>>
+method minidb::exec::join::hash::HashJoin::open(&mut self, ctx: &ExecCtx) -> Result<()>
+method minidb::exec::join::index_nl::IndexNestedLoopJoin::close(&mut self, ctx: &ExecCtx) -> Result<()>
+method minidb::exec::join::index_nl::IndexNestedLoopJoin::new(left: Box<dyn Executor>, index: Box<dyn Index>, right_table: TableId, left_key: usize, predicate: Expr) -> Self
+method minidb::exec::join::index_nl::IndexNestedLoopJoin::next(&mut self, ctx: &ExecCtx) -> Result<Option<Tuple>>
+method minidb::exec::join::index_nl::IndexNestedLoopJoin::open(&mut self, ctx: &ExecCtx) -> Result<()>
+method minidb::exec::join::nested_loop::NestedLoopJoin::close(&mut self, ctx: &ExecCtx) -> Result<()>
+method minidb::exec::join::nested_loop::NestedLoopJoin::new(left: Box<dyn Executor>, right: Box<dyn Executor>, predicate: Expr) -> Self
+method minidb::exec::join::nested_loop::NestedLoopJoin::next(&mut self, ctx: &ExecCtx) -> Result<Option<Tuple>>
+method minidb::exec::join::nested_loop::NestedLoopJoin::open(&mut self, ctx: &ExecCtx) -> Result<()>
+method minidb::exec::join::sort_merge::SortMergeJoin::close(&mut self, ctx: &ExecCtx) -> Result<()>
+method minidb::exec::join::sort_merge::SortMergeJoin::new(left: Box<dyn Executor>, right: Box<dyn Executor>, left_key: usize, right_key: usize) -> Self
+method minidb::exec::join::sort_merge::SortMergeJoin::next(&mut self, ctx: &ExecCtx) -> Result<Option<Tuple>>
+method minidb::exec::join::sort_merge::SortMergeJoin::open(&mut self, ctx: &ExecCtx) -> Result<()>
+method minidb::exec::modify::Delete::close(&mut self, ctx: &ExecCtx) -> Result<()>
+method minidb::exec::modify::Delete::deleted(&self) -> usize
+method minidb::exec::modify::Delete::new(table: TableId, child: Box<dyn Executor>) -> Self
+method minidb::exec::modify::Delete::next(&mut self, ctx: &ExecCtx) -> Result<Option<Tuple>>
+method minidb::exec::modify::Delete::open(&mut self, ctx: &ExecCtx) -> Result<()>
+method minidb::exec::modify::Insert::close(&mut self, ctx: &ExecCtx) -> Result<()>
+method minidb::exec::modify::Insert::inserted(&self) -> usize
+method minidb::exec::modify::Insert::new(table: TableId, child: Box<dyn Executor>) -> Self
+method minidb::exec::modify::Insert::next(&mut self, ctx: &ExecCtx) -> Result<Option<Tuple>>
+method minidb::exec::modify::Insert::open(&mut self, ctx: &ExecCtx) -> Result<()>
+method minidb::exec::project::Project::close(&mut self, ctx: &ExecCtx) -> Result<()>
+method minidb::exec::project::Project::new(child: Box<dyn Executor>, exprs: Vec<Expr>, schema: Schema) -> Self
+method minidb::exec::project::Project::next(&mut self, ctx: &ExecCtx) -> Result<Option<Tuple>>
+method minidb::exec::project::Project::open(&mut self, ctx: &ExecCtx) -> Result<()>
+method minidb::exec::scan::IndexScan::close(&mut self, ctx: &ExecCtx) -> Result<()>
+method minidb::exec::scan::IndexScan::new(table: TableId, index_name: &str, start: Option<Vec<u8>>, end: Option<Vec<u8>>) -> Self
+method minidb::exec::scan::IndexScan::next(&mut self, ctx: &ExecCtx) -> Result<Option<Tuple>>
+method minidb::exec::scan::IndexScan::open(&mut self, ctx: &ExecCtx) -> Result<()>
+method minidb::exec::scan::SeqScan::close(&mut self, ctx: &ExecCtx) -> Result<()>
+method minidb::exec::scan::SeqScan::new(table: TableId) -> Self
+method minidb::exec::scan::SeqScan::next(&mut self, ctx: &ExecCtx) -> Result<Option<Tuple>>
+method minidb::exec::scan::SeqScan::open(&mut self, ctx: &ExecCtx) -> Result<()>
+method minidb::exec::sort::ExternalSort::close(&mut self, ctx: &ExecCtx) -> Result<()>
+method minidb::exec::sort::ExternalSort::new(child: Box<dyn Executor>, keys: Vec<SortKey>, buffer_pages: usize) -> Self
+method minidb::exec::sort::ExternalSort::next(&mut self, ctx: &ExecCtx) -> Result<Option<Tuple>>
+method minidb::exec::sort::ExternalSort::open(&mut self, ctx: &ExecCtx) -> Result<()>
+method minidb::exec::sort::ExternalSort::passes(&self, runs: usize) -> usize
+method minidb::index::Index::get(&self, key: &[u8]) -> Result<Vec<RecordId>>
+method minidb::index::Index::insert(&mut self, key: &[u8], rid: RecordId) -> Result<()>
+method minidb::index::Index::remove(&mut self, key: &[u8], rid: RecordId) -> Result<bool>
+method minidb::index::RangeIndex::range(&self, start: Option<&[u8]>, end: Option<&[u8]>) -> Result<Vec<(Vec<u8>, RecordId)>>
+method minidb::index::btree::node::Node::as_bytes(&self) -> &[u8; PAGE_SIZE]
+method minidb::index::btree::node::Node::child(&self, index: usize) -> Result<PageId>
+method minidb::index::btree::node::Node::from_bytes(bytes: [u8; PAGE_SIZE]) -> Self
+method minidb::index::btree::node::Node::key(&self, index: usize) -> Result<&[u8]>
+method minidb::index::btree::node::Node::key_count(&self) -> usize
+method minidb::index::btree::node::Node::kind(&self) -> NodeKind
+method minidb::index::btree::node::Node::leftmost(&self) -> Result<PageId>
+method minidb::index::btree::node::Node::new(kind: NodeKind) -> Self
+method minidb::index::btree::node::Node::next_leaf(&self) -> Option<PageId>
+method minidb::index::btree::node::Node::push_internal(&mut self, key: &[u8], child: PageId) -> Result<()>
+method minidb::index::btree::node::Node::push_leaf(&mut self, key: &[u8], rid: RecordId) -> Result<()>
+method minidb::index::btree::node::Node::rid(&self, index: usize) -> Result<RecordId>
+method minidb::index::btree::node::Node::set_leftmost(&mut self, child: PageId)
+method minidb::index::btree::node::Node::set_next_leaf(&mut self, next: Option<PageId>)
+method minidb::index::btree::tree::BTree::create(source: Rc<dyn PageSource>) -> Result<Self>
+method minidb::index::btree::tree::BTree::get(&self, key: &[u8]) -> Result<Vec<RecordId>>
+method minidb::index::btree::tree::BTree::insert(&mut self, key: &[u8], rid: RecordId) -> Result<()>
+method minidb::index::btree::tree::BTree::open(source: Rc<dyn PageSource>, root: PageId) -> Result<Self>
+method minidb::index::btree::tree::BTree::range(&self, start: Option<&[u8]>, end: Option<&[u8]>) -> Result<Vec<(Vec<u8>, RecordId)>>
+method minidb::index::btree::tree::BTree::remove(&mut self, key: &[u8], rid: RecordId) -> Result<bool>
+method minidb::index::btree::tree::BTree::root(&self) -> PageId
+method minidb::index::btree::tree::BTree::with_max_keys(source: Rc<dyn PageSource>, max_keys: usize) -> Result<Self>
+method minidb::index::hash::HashIndex::bucket_count(&self) -> usize
+method minidb::index::hash::HashIndex::get(&self, key: &[u8]) -> Result<Vec<RecordId>>
+method minidb::index::hash::HashIndex::insert(&mut self, key: &[u8], rid: RecordId) -> Result<()>
+method minidb::index::hash::HashIndex::load_factor(&self) -> f64
+method minidb::index::hash::HashIndex::new(source: Rc<dyn PageSource>, bucket_count: usize) -> Result<Self>
+method minidb::index::hash::HashIndex::remove(&mut self, key: &[u8], rid: RecordId) -> Result<bool>
+method minidb::optimizer::cost::CostModel::cost(&self, plan: &PhysicalPlan, stats: &[TableStats]) -> f64
+method minidb::optimizer::cost::CostModel::default() -> Self
+method minidb::optimizer::stats::Histogram::equi_depth(values: &[Value], bucket_count: usize) -> Histogram
+method minidb::optimizer::stats::Histogram::estimate_eq(&self, value: &Value) -> f64
+method minidb::optimizer::stats::Histogram::estimate_range(&self, low: Option<&Value>, high: Option<&Value>) -> f64
+method minidb::optimizer::stats::TableStats::estimate_eq(&self, column: usize, value: &Value) -> f64
+method minidb::plan::logical::LogicalPlan::schema(&self, catalog: &Catalog) -> Result<Schema>
+method minidb::plan::physical::PhysicalPlan::execute(&self, ctx: &ExecCtx) -> Result<Box<dyn Executor>>
+method minidb::storage::disk::DiskManager::allocate(&self) -> Result<PageId>
+method minidb::storage::disk::DiskManager::open(path: &Path) -> Result<Self>
+method minidb::storage::disk::DiskManager::page_count(&self) -> Result<u32>
+method minidb::storage::disk::DiskManager::path(&self) -> &Path
+method minidb::storage::disk::DiskManager::read_page(&self, page_id: PageId) -> Result<[u8; PAGE_SIZE]>
+method minidb::storage::disk::DiskManager::sync(&self) -> Result<()>
+method minidb::storage::disk::DiskManager::write_page(&self, page_id: PageId, data: &[u8; PAGE_SIZE]) -> Result<()>
+method minidb::storage::disk::PageSource::allocate(&self) -> Result<PageId>
+method minidb::storage::disk::PageSource::page_count(&self) -> Result<u32>
+method minidb::storage::disk::PageSource::read_page(&self, page_id: PageId) -> Result<[u8; PAGE_SIZE]>
+method minidb::storage::disk::PageSource::write_page(&self, page_id: PageId, data: &[u8; PAGE_SIZE]) -> Result<()>
+method minidb::storage::heap::AccessCtx::default() -> Self
+method minidb::storage::heap::AccessCtx::locks(&self) -> Option<&Rc<LockManager>>
+method minidb::storage::heap::AccessCtx::new() -> Self
+method minidb::storage::heap::AccessCtx::transaction(&self) -> Option<TxnId>
+method minidb::storage::heap::AccessCtx::with_locks(self, locks: Rc<LockManager>) -> Self
+method minidb::storage::heap::AccessCtx::with_transaction(self, txn: TxnId) -> Self
+method minidb::storage::heap::FreeSpaceMap::default() -> Self
+method minidb::storage::heap::FreeSpaceMap::free_space(&self, page_id: PageId) -> Option<usize>
+method minidb::storage::heap::FreeSpaceMap::new() -> Self
+method minidb::storage::heap::FreeSpaceMap::remove(&mut self, page_id: PageId)
+method minidb::storage::heap::FreeSpaceMap::update(&mut self, page_id: PageId, free: usize)
+method minidb::storage::heap::HeapFile::create(source: Rc<dyn PageSource>) -> Result<Self>
+method minidb::storage::heap::HeapFile::delete(&self, ctx: &AccessCtx, rid: RecordId) -> Result<bool>
+method minidb::storage::heap::HeapFile::first_page(&self) -> PageId
+method minidb::storage::heap::HeapFile::get(&self, ctx: &AccessCtx, rid: RecordId) -> Result<Vec<u8>>
+method minidb::storage::heap::HeapFile::insert(&self, ctx: &AccessCtx, tuple: &[u8]) -> Result<RecordId>
+method minidb::storage::heap::HeapFile::open(source: Rc<dyn PageSource>, first_page: PageId) -> Result<Self>
+method minidb::storage::heap::HeapFile::scan(&self, ctx: &AccessCtx) -> Result<HeapScan>
+method minidb::storage::heap::HeapScan::next(&mut self) -> Option<Self::Item>
+method minidb::storage::page::PageId::new(value: u32) -> Self
+method minidb::storage::page::PageId::value(self) -> u32
+method minidb::storage::page::RecordId::new(page: PageId, slot: SlotId) -> Self
+method minidb::storage::page::SlotId::new(value: u16) -> Self
+method minidb::storage::page::SlotId::value(self) -> u16
+method minidb::storage::page::SlottedPage::as_bytes(&self) -> &[u8; PAGE_SIZE]
+method minidb::storage::page::SlottedPage::as_bytes_mut(&mut self) -> &mut [u8; PAGE_SIZE]
+method minidb::storage::page::SlottedPage::compact(&mut self) -> Result<()>
+method minidb::storage::page::SlottedPage::default() -> Self
+method minidb::storage::page::SlottedPage::delete(&mut self, slot: SlotId) -> Result<bool>
+method minidb::storage::page::SlottedPage::free_space(&self) -> usize
+method minidb::storage::page::SlottedPage::from_bytes(bytes: [u8; PAGE_SIZE]) -> Self
+method minidb::storage::page::SlottedPage::get(&self, slot: SlotId) -> Result<&[u8]>
+method minidb::storage::page::SlottedPage::insert(&mut self, tuple: &[u8]) -> Result<SlotId>
+method minidb::storage::page::SlottedPage::live_count(&self) -> usize
+method minidb::storage::page::SlottedPage::new() -> Self
+method minidb::storage::page::SlottedPage::page_lsn(&self) -> u64
+method minidb::storage::page::SlottedPage::set_page_lsn(&mut self, lsn: u64)
+method minidb::tuple::Tuple::decode(schema: &Schema, bytes: &[u8]) -> Result<Tuple>
+method minidb::tuple::Tuple::encode(&self, schema: &Schema) -> Result<Vec<u8>>
+method minidb::tuple::Tuple::new(values: Vec<Value>) -> Self
+method minidb::txn::Txn::id(&self) -> TxnId
+method minidb::txn::Txn::new(id: TxnId) -> Self
+method minidb::txn::Txn::state(&self) -> TxnState
+method minidb::txn::TxnManager::abort(&self, id: TxnId) -> Result<()>
+method minidb::txn::TxnManager::active(&self) -> Vec<TxnId>
+method minidb::txn::TxnManager::begin(&self) -> TxnId
+method minidb::txn::TxnManager::clock(&self) -> TxnId
+method minidb::txn::TxnManager::commit(&self, id: TxnId) -> Result<()>
+method minidb::txn::TxnManager::default() -> Self
+method minidb::txn::TxnManager::new() -> Self
+method minidb::txn::TxnManager::state(&self, id: TxnId) -> Option<TxnState>
+method minidb::txn::deadlock::WaitsFor::add_edge(&mut self, waiter: TxnId, holder: TxnId)
+method minidb::txn::deadlock::WaitsFor::clear(&mut self, txn: TxnId)
+method minidb::txn::deadlock::WaitsFor::default() -> Self
+method minidb::txn::deadlock::WaitsFor::find_cycle(&self) -> Option<Vec<TxnId>>
+method minidb::txn::deadlock::WaitsFor::new() -> Self
+method minidb::txn::deadlock::WaitsFor::victim(&self) -> Option<TxnId>
+method minidb::txn::lock::LockManager::acquire(&self, txn: TxnId, resource: &str, mode: LockMode) -> Result<()>
+method minidb::txn::lock::LockManager::default() -> Self
+method minidb::txn::lock::LockManager::holders(&self, resource: &str) -> Vec<(TxnId, LockMode)>
+method minidb::txn::lock::LockManager::new() -> Self
+method minidb::txn::lock::LockManager::release(&self, txn: TxnId, resource: &str) -> Result<()>
+method minidb::txn::lock::LockManager::release_all(&self, txn: TxnId)
+method minidb::txn::lock::LockManager::with_transactions(self, transactions: Rc<TxnManager>) -> Self
+method minidb::types::Column::new(name: &str, data_type: DataType, nullable: bool) -> Self
+method minidb::types::DataType::fixed_width(self) -> Option<usize>
+method minidb::types::Schema::column(&self, name: &str) -> Option<usize>
+method minidb::types::Schema::is_empty(&self) -> bool
+method minidb::types::Schema::len(&self) -> usize
+method minidb::types::Schema::new(columns: Vec<Column>) -> Self
+method minidb::types::Value::data_type(&self) -> Option<DataType>
+method minidb::types::Value::is_null(&self) -> bool
+mod minidb::buffer
+mod minidb::buffer::pool
+mod minidb::buffer::replacer
+mod minidb::catalog
+mod minidb::db
+mod minidb::error
+mod minidb::exec
+mod minidb::exec::aggregate
+mod minidb::exec::expr
+mod minidb::exec::filter
+mod minidb::exec::join
+mod minidb::exec::join::block_nl
+mod minidb::exec::join::hash
+mod minidb::exec::join::index_nl
+mod minidb::exec::join::nested_loop
+mod minidb::exec::join::sort_merge
+mod minidb::exec::modify
+mod minidb::exec::project
+mod minidb::exec::scan
+mod minidb::exec::sort
+mod minidb::index
+mod minidb::index::btree
+mod minidb::index::btree::node
+mod minidb::index::btree::tree
+mod minidb::index::hash
+mod minidb::optimizer
+mod minidb::optimizer::access
+mod minidb::optimizer::cost
+mod minidb::optimizer::join_order
+mod minidb::optimizer::rewrite
+mod minidb::optimizer::stats
+mod minidb::plan
+mod minidb::plan::logical
+mod minidb::plan::physical
+mod minidb::storage
+mod minidb::storage::disk
+mod minidb::storage::heap
+mod minidb::storage::page
+mod minidb::tuple
+mod minidb::txn
+mod minidb::txn::deadlock
+mod minidb::txn::lock
+mod minidb::types
+struct minidb::buffer::pool::BufferPool
+struct minidb::buffer::pool::PageGuard<'a>
+struct minidb::buffer::replacer::Fifo
+struct minidb::buffer::replacer::Lru
+struct minidb::buffer::replacer::TwoQ
+struct minidb::catalog::Catalog
+struct minidb::catalog::IndexInfo { name: String, table: TableId, column: usize, root_page: PageId }
+struct minidb::catalog::TableId(u32)
+struct minidb::catalog::TableInfo
+struct minidb::db::Database
+struct minidb::exec::ExecCtx
+struct minidb::exec::aggregate::AggregateExpr { func: AggregateFunc, column: Option<usize>, alias: String }
+struct minidb::exec::aggregate::HashAggregate
+struct minidb::exec::filter::Filter
+struct minidb::exec::join::block_nl::BlockNestedLoopJoin
+struct minidb::exec::join::hash::HashJoin
+struct minidb::exec::join::index_nl::IndexNestedLoopJoin
+struct minidb::exec::join::nested_loop::NestedLoopJoin
+struct minidb::exec::join::sort_merge::SortMergeJoin
+struct minidb::exec::modify::Delete
+struct minidb::exec::modify::Insert
+struct minidb::exec::project::Project
+struct minidb::exec::scan::IndexScan
+struct minidb::exec::scan::SeqScan
+struct minidb::exec::sort::ExternalSort
+struct minidb::exec::sort::SortKey { column: usize, descending: bool }
+struct minidb::index::btree::node::Node
+struct minidb::index::btree::tree::BTree
+struct minidb::index::hash::HashIndex
+struct minidb::optimizer::access::AccessPath { kind: AccessKind, estimated_pages: f64 }
+struct minidb::optimizer::cost::CostModel { page_read_cost: f64, page_write_cost: f64, cpu_tuple_cost: f64 }
+struct minidb::optimizer::join_order::JoinRelation { table: TableId, alias: String }
+struct minidb::optimizer::stats::Bucket { lower: Value, upper: Value, count: usize }
+struct minidb::optimizer::stats::ColumnStats { distinct: usize, nulls: usize, min: Option<Value>, max: Option<Value>, histogram: Histogram }
+struct minidb::optimizer::stats::Histogram { buckets: Vec<Bucket> }
+struct minidb::optimizer::stats::TableStats { rows: usize, pages: usize, columns: Vec<ColumnStats> }
+struct minidb::storage::disk::DiskManager
+struct minidb::storage::heap::AccessCtx
+struct minidb::storage::heap::FreeSpaceMap { pages: BTreeMap<PageId, usize> }
+struct minidb::storage::heap::HeapFile
+struct minidb::storage::heap::HeapScan
+struct minidb::storage::page::PageId(u32)
+struct minidb::storage::page::RecordId { page: PageId, slot: SlotId }
+struct minidb::storage::page::SlotId(u16)
+struct minidb::storage::page::SlottedPage
+struct minidb::tuple::Tuple { values: Vec<Value> }
+struct minidb::txn::Txn
+struct minidb::txn::TxnManager
+struct minidb::txn::deadlock::WaitsFor
+struct minidb::txn::lock::LockManager
+struct minidb::types::Column { name: String, data_type: DataType, nullable: bool }
+struct minidb::types::Schema { columns: Vec<Column> }
+trait minidb::buffer::replacer::Replacer
+trait minidb::exec::Executor
+trait minidb::index::Index
+trait minidb::index::RangeIndex
+trait minidb::storage::disk::PageSource
+type minidb::error::Result<T> = std::result::Result<T, Error>;
+type minidb::txn::TxnId = u64;
+use buffer::pool::{BufferPool, PageGuard}
+use buffer::replacer::{Fifo, Replacer}
+use buffer::replacer::{Lru, TwoQ}
+use catalog::IndexInfo
+use catalog::{Catalog, TableId, TableInfo}
+use db::Database
+use error::{Error, Result}
+use exec::aggregate::{AggregateExpr, AggregateFunc, HashAggregate}
+use exec::expr::{BinaryOp, Expr}
+use exec::filter::Filter
+use exec::join::block_nl::BlockNestedLoopJoin
+use exec::join::hash::HashJoin
+use exec::join::index_nl::IndexNestedLoopJoin
+use exec::join::nested_loop::NestedLoopJoin
+use exec::join::sort_merge::SortMergeJoin
+use exec::modify::{Delete, Insert}
+use exec::project::Project
+use exec::scan::IndexScan
+use exec::scan::SeqScan
+use exec::sort::{ExternalSort, SortKey}
+use exec::{ExecCtx, Executor}
+use index::Index
+use index::RangeIndex
+use index::btree::node::{Node, NodeKind}
+use index::btree::tree::BTree
+use index::hash::HashIndex
+use optimizer::access::{choose_access_path, AccessKind, AccessPath}
+use optimizer::cost::CostModel
+use optimizer::join_order::{dp_join_order, JoinRelation}
+use optimizer::rewrite::{prune_columns, pushdown}
+use optimizer::stats::{analyze, Bucket, ColumnStats, Histogram, TableStats}
+use plan::logical::LogicalPlan
+use plan::physical::{JoinKind, PhysicalPlan}
+use storage::disk::{DiskManager, PageSource}
+use storage::heap::{AccessCtx, FreeSpaceMap, HeapFile}
+use storage::page::{PageId, RecordId, SlotId, SlottedPage, PAGE_SIZE}
+use tuple::Tuple
+use txn::deadlock::WaitsFor
+use txn::lock::{LockManager, LockMode}
+use txn::{Txn, TxnId, TxnManager, TxnState}
+use types::{Column, DataType, Schema, Value}
