@@ -42,49 +42,100 @@ impl DiskManager {
     /// Open (or create) the file at `path`.
     pub fn open(path: &Path) -> Result<Self> {
         // @stage 03 solution begin
-            todo!("stage 03: read pages from disk, heap them, and record them in the catalog")
+        if let Some(parent) = path.parent() {
+            if !parent.as_os_str().is_empty() {
+                std::fs::create_dir_all(parent)?;
+            }
+        }
+        let file = OpenOptions::new()
+.read(true)
+.write(true)
+.create(true)
+.truncate(false)
+.open(path)?;
+        let length = file.metadata()?.len();
+        let length = usize::try_from(length)
+.map_err(|_| Error::Corrupt("the page file is too large".to_string()))?;
+        if length % PAGE_SIZE != 0 {
+            return Err(Error::Corrupt(format!(
+                "{path:?} is {length} bytes, not a whole number of {PAGE_SIZE}-byte pages"
+            )));
+        }
+        let pages = u32::try_from(length / PAGE_SIZE)
+.map_err(|_| Error::Corrupt("the page file has too many pages".to_string()))?;
+        Ok(DiskManager {
+            file: RefCell::new(file),
+            path: path.to_path_buf(),
+            pages: Cell::new(pages),
+        })
         // @stage 03 solution end
     }
 
     /// Read one page into its byte array.
     pub fn read_page(&self, page_id: PageId) -> Result<[u8; PAGE_SIZE]> {
         // @stage 03 solution begin
-            todo!("stage 03: read pages from disk, heap them, and record them in the catalog")
+        if page_id.value() >= self.pages.get() {
+            return Err(Error::NotFound);
+        }
+        let mut bytes = [0u8; PAGE_SIZE];
+        let mut file = self.file.borrow_mut();
+        file.seek(SeekFrom::Start(
+            u64::from(page_id.value()) * PAGE_SIZE as u64,
+        ))?;
+        file.read_exact(&mut bytes)?;
+        Ok(bytes)
         // @stage 03 solution end
     }
 
     /// Write one page at its offset.
     pub fn write_page(&self, page_id: PageId, data: &[u8; PAGE_SIZE]) -> Result<()> {
         // @stage 03 solution begin
-            todo!("stage 03: read pages from disk, heap them, and record them in the catalog")
+        if page_id.value() >= self.pages.get() {
+            return Err(Error::NotFound);
+        }
+        let mut file = self.file.borrow_mut();
+        file.seek(SeekFrom::Start(
+            u64::from(page_id.value()) * PAGE_SIZE as u64,
+        ))?;
+        file.write_all(data)?;
+        Ok(())
         // @stage 03 solution end
     }
 
     /// Allocate the next page id.
     pub fn allocate(&self) -> Result<PageId> {
         // @stage 03 solution begin
-            todo!("stage 03: read pages from disk, heap them, and record them in the catalog")
+        let page = self.pages.get();
+        let next = page.checked_add(1).ok_or(Error::Full)?;
+        let length = u64::from(next) * PAGE_SIZE as u64;
+        let file = self.file.borrow();
+        file.set_len(length)?;
+        self.pages.set(next);
+        Ok(PageId(page))
         // @stage 03 solution end
     }
 
     /// The number of pages in the file.
     pub fn page_count(&self) -> Result<u32> {
         // @stage 03 solution begin
-            todo!("stage 03: read pages from disk, heap them, and record them in the catalog")
+        Ok(self.pages.get())
         // @stage 03 solution end
     }
 
     /// Force the file's contents to stable storage.
     pub fn sync(&self) -> Result<()> {
         // @stage 03 solution begin
-            todo!("stage 03: read pages from disk, heap them, and record them in the catalog")
+        let mut file = self.file.borrow_mut();
+        file.flush()?;
+        file.sync_all()?;
+        Ok(())
         // @stage 03 solution end
     }
 
     /// The file's path.
     pub fn path(&self) -> &Path {
         // @stage 03 solution begin
-            todo!("stage 03: read pages from disk, heap them, and record them in the catalog")
+        &self.path
         // @stage 03 solution end
     }
 }
@@ -93,25 +144,25 @@ impl DiskManager {
 impl PageSource for DiskManager {
     fn read_page(&self, page_id: PageId) -> Result<[u8; PAGE_SIZE]> {
         // @stage 03 solution begin
-            todo!("stage 03: read pages from disk, heap them, and record them in the catalog")
+        DiskManager::read_page(self, page_id)
         // @stage 03 solution end
     }
 
     fn write_page(&self, page_id: PageId, data: &[u8; PAGE_SIZE]) -> Result<()> {
         // @stage 03 solution begin
-            todo!("stage 03: read pages from disk, heap them, and record them in the catalog")
+        DiskManager::write_page(self, page_id, data)
         // @stage 03 solution end
     }
 
     fn allocate(&self) -> Result<PageId> {
         // @stage 03 solution begin
-            todo!("stage 03: read pages from disk, heap them, and record them in the catalog")
+        DiskManager::allocate(self)
         // @stage 03 solution end
     }
 
     fn page_count(&self) -> Result<u32> {
         // @stage 03 solution begin
-            todo!("stage 03: read pages from disk, heap them, and record them in the catalog")
+        DiskManager::page_count(self)
         // @stage 03 solution end
     }
 }

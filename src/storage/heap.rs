@@ -30,28 +30,30 @@ impl FreeSpaceMap {
     /// An empty map.
     pub fn new() -> Self {
         // @stage 03 solution begin
-            todo!("stage 03: read pages from disk, heap them, and record them in the catalog")
+        FreeSpaceMap {
+            pages: BTreeMap::new(),
+        }
         // @stage 03 solution end
     }
 
     /// The last recorded free space for a page.
     pub fn free_space(&self, page_id: PageId) -> Option<usize> {
         // @stage 03 solution begin
-            todo!("stage 03: read pages from disk, heap them, and record them in the catalog")
+        self.pages.get(&page_id).copied()
         // @stage 03 solution end
     }
 
     /// Record a page's free space after an insert or delete.
     pub fn update(&mut self, page_id: PageId, free: usize) {
         // @stage 03 solution begin
-            todo!("stage 03: read pages from disk, heap them, and record them in the catalog")
+        self.pages.insert(page_id, free);
         // @stage 03 solution end
     }
 
     /// Forget a page that has been retired.
     pub fn remove(&mut self, page_id: PageId) {
         // @stage 03 solution begin
-            todo!("stage 03: read pages from disk, heap them, and record them in the catalog")
+        self.pages.remove(&page_id);
         // @stage 03 solution end
     }
 }
@@ -60,7 +62,7 @@ impl FreeSpaceMap {
 impl Default for FreeSpaceMap {
     fn default() -> Self {
         // @stage 03 solution begin
-            todo!("stage 03: read pages from disk, heap them, and record them in the catalog")
+        FreeSpaceMap::new()
         // @stage 03 solution end
     }
 }
@@ -85,7 +87,11 @@ impl AccessCtx {
     /// The empty stage-3 context.
     pub fn new() -> Self {
         // @stage 03 solution begin
-            todo!("stage 03: read pages from disk, heap them, and record them in the catalog")
+        AccessCtx {
+            txn: None,
+            locks: None,
+            versions: None,
+        }
         // @stage 03 solution end
     }
 
@@ -142,7 +148,7 @@ impl AccessCtx {
 impl Default for AccessCtx {
     fn default() -> Self {
         // @stage 03 solution begin
-            todo!("stage 03: read pages from disk, heap them, and record them in the catalog")
+        AccessCtx::new()
         // @stage 03 solution end
     }
 }
@@ -175,21 +181,35 @@ impl HeapFile {
     /// Create a heap file with its first page.
     pub fn create(source: Rc<dyn PageSource>) -> Result<Self> {
         // @stage 03 solution begin
-            todo!("stage 03: read pages from disk, heap them, and record them in the catalog")
+        let first_page = source.allocate()?;
+        let page = SlottedPage::new();
+        source.write_page(first_page, page.as_bytes())?;
+        let mut free_space = FreeSpaceMap::new();
+        free_space.update(first_page, page.free_space());
+        Ok(HeapFile {
+            source,
+            first_page,
+            free_space: RefCell::new(free_space),
+        })
         // @stage 03 solution end
     }
 
     /// Open an existing heap file whose first page is `first_page`.
     pub fn open(source: Rc<dyn PageSource>, first_page: PageId) -> Result<Self> {
         // @stage 03 solution begin
-            todo!("stage 03: read pages from disk, heap them, and record them in the catalog")
+        let free_space = collect_free_space(source.as_ref(), first_page)?;
+        Ok(HeapFile {
+            source,
+            first_page,
+            free_space: RefCell::new(free_space),
+        })
         // @stage 03 solution end
     }
 
     /// The first page of the heap.
     pub fn first_page(&self) -> PageId {
         // @stage 03 solution begin
-            todo!("stage 03: read pages from disk, heap them, and record them in the catalog")
+        self.first_page
         // @stage 03 solution end
     }
 
@@ -203,28 +223,75 @@ impl HeapFile {
     /// Insert one encoded tuple and return its stable RID.
     pub fn insert(&self, ctx: &AccessCtx, tuple: &[u8]) -> Result<RecordId> {
         // @stage 03 solution begin
-            todo!("stage 03: read pages from disk, heap them, and record them in the catalog")
+        let needed = 4 + tuple.len();
+        let target = self
+.free_space
+.borrow()
+.pages
+.iter()
+.find(|(_, free)| **free >= needed)
+.map(|(page, _)| *page);
+
+        let page_id = match target {
+            Some(page_id) => page_id,
+            None => self.allocate_page()?,
+        };
+        acquire_page_lock(ctx, page_id, LockMode::Exclusive)?;
+
+        let mut page = SlottedPage::from_bytes(self.source.read_page(page_id)?);
+        let slot = page.insert(tuple)?;
+        self.source.write_page(page_id, page.as_bytes())?;
+        self.free_space
+.borrow_mut()
+.update(page_id, page.free_space());
+
+        let rid = RecordId::new(page_id, slot);
+        if let (Some(versions), Some(writer)) = (ctx.versions(), ctx.transaction()) {
+            versions
+.borrow_mut()
+.insert(rid, writer, writer, tuple.to_vec());
+        }
+        Ok(rid)
         // @stage 03 solution end
     }
 
     /// Fetch one tuple by RID.
     pub fn get(&self, ctx: &AccessCtx, rid: RecordId) -> Result<Vec<u8>> {
         // @stage 03 solution begin
-            todo!("stage 03: read pages from disk, heap them, and record them in the catalog")
+        acquire_page_lock(ctx, rid.page, LockMode::Shared)?;
+        let page = SlottedPage::from_bytes(self.source.read_page(rid.page)?);
+        Ok(page.get(rid.slot)?.to_vec())
         // @stage 03 solution end
     }
 
     /// Delete one tuple by RID.
     pub fn delete(&self, ctx: &AccessCtx, rid: RecordId) -> Result<bool> {
         // @stage 03 solution begin
-            todo!("stage 03: read pages from disk, heap them, and record them in the catalog")
+        acquire_page_lock(ctx, rid.page, LockMode::Exclusive)?;
+        let mut page = SlottedPage::from_bytes(self.source.read_page(rid.page)?);
+        let deleted = page.delete(rid.slot)?;
+        if deleted {
+            self.source.write_page(rid.page, page.as_bytes())?;
+            self.free_space
+.borrow_mut()
+.update(rid.page, page.free_space());
+        }
+        Ok(deleted)
         // @stage 03 solution end
     }
 
     /// Scan every live tuple in the heap.
     pub fn scan(&self, ctx: &AccessCtx) -> Result<HeapScan> {
         // @stage 03 solution begin
-            todo!("stage 03: read pages from disk, heap them, and record them in the catalog")
+        acquire_page_lock(ctx, self.first_page, LockMode::Shared)?;
+        Ok(HeapScan {
+            source: Rc::clone(&self.source),
+            access: ctx.clone(),
+            page: Some(self.first_page),
+            slot: SlotId(0),
+            visited: 0,
+            visited_limit: self.source.page_count()?,
+        })
         // @stage 03 solution end
     }
 }
@@ -293,7 +360,48 @@ impl Iterator for HeapScan {
 
     fn next(&mut self) -> Option<Self::Item> {
         // @stage 03 solution begin
-            todo!("stage 03: read pages from disk, heap them, and record them in the catalog")
+        loop {
+            let page_id = self.page?;
+            let page = match self.source.read_page(page_id) {
+                Ok(bytes) => SlottedPage::from_bytes(bytes),
+                Err(error) => {
+                    self.page = None;
+                    return Some(Err(error));
+                }
+            };
+
+            if usize::from(self.slot.value()) >= usize::from(page.slot_count_for_scan()) {
+                self.slot = SlotId(0);
+                let next = page.next_page();
+                if let Some(next_page) = next {
+                    if let Err(error) = acquire_page_lock(&self.access, next_page, LockMode::Shared)
+                    {
+                        self.page = None;
+                        return Some(Err(error));
+                    }
+                }
+                self.page = next;
+                self.visited += 1;
+                if self.visited > self.visited_limit.saturating_add(1) {
+                    self.page = None;
+                    return Some(Err(Error::Corrupt(
+                        "the heap page chain does not end".to_string(),
+                    )));
+                }
+                continue;
+            }
+
+            let slot = self.slot;
+            self.slot = SlotId(slot.value().saturating_add(1));
+            match page.get(slot) {
+                Ok(tuple) => return Some(Ok((RecordId::new(page_id, slot), tuple.to_vec()))),
+                Err(Error::NotFound) => continue,
+                Err(error) => {
+                    self.page = None;
+                    return Some(Err(error));
+                }
+            }
+        }
         // @stage 03 solution end
     }
 }

@@ -17,14 +17,14 @@ impl TableId {
     /// Build a table id.
     pub fn new(value: u32) -> Self {
         // @stage 03 solution begin
-            todo!("stage 03: read pages from disk, heap them, and record them in the catalog")
+        TableId(value)
         // @stage 03 solution end
     }
 
     /// The id as a number.
     pub fn value(self) -> u32 {
         // @stage 03 solution begin
-            todo!("stage 03: read pages from disk, heap them, and record them in the catalog")
+        self.0
         // @stage 03 solution end
     }
 }
@@ -70,35 +70,42 @@ impl TableInfo {
     /// Build the metadata for a table.
     pub fn new(id: TableId, name: &str, schema: Schema, root_page: PageId) -> Self {
         // @stage 03 solution begin
-            todo!("stage 03: read pages from disk, heap them, and record them in the catalog")
+        TableInfo {
+            id,
+            name: name.to_string(),
+            schema,
+            root_page,
+            indexes: Vec::new(),
+            stats: None,
+        }
         // @stage 03 solution end
     }
 
     /// The table id.
     pub fn id(&self) -> TableId {
         // @stage 03 solution begin
-            todo!("stage 03: read pages from disk, heap them, and record them in the catalog")
+        self.id
         // @stage 03 solution end
     }
 
     /// The table name.
     pub fn name(&self) -> &str {
         // @stage 03 solution begin
-            todo!("stage 03: read pages from disk, heap them, and record them in the catalog")
+        &self.name
         // @stage 03 solution end
     }
 
     /// The table's schema.
     pub fn schema(&self) -> &Schema {
         // @stage 03 solution begin
-            todo!("stage 03: read pages from disk, heap them, and record them in the catalog")
+        &self.schema
         // @stage 03 solution end
     }
 
     /// The first page of the table's heap.
     pub fn root_page(&self) -> PageId {
         // @stage 03 solution begin
-            todo!("stage 03: read pages from disk, heap them, and record them in the catalog")
+        self.root_page
         // @stage 03 solution end
     }
 
@@ -132,7 +139,11 @@ impl Catalog {
     /// An empty catalog.
     pub fn new() -> Self {
         // @stage 03 solution begin
-            todo!("stage 03: read pages from disk, heap them, and record them in the catalog")
+        Catalog {
+            tables: BTreeMap::new(),
+            by_name: BTreeMap::new(),
+            next_id: TableId(0),
+        }
         // @stage 03 solution end
     }
 
@@ -144,35 +155,46 @@ impl Catalog {
         root_page: PageId,
     ) -> Result<TableId> {
         // @stage 03 solution begin
-            todo!("stage 03: read pages from disk, heap them, and record them in the catalog")
+        if self.by_name.contains_key(name) {
+            return Err(Error::Invalid(format!("table {name:?} already exists")));
+        }
+        let id = self.next_id;
+        let next = self.next_id.0.checked_add(1).ok_or(Error::Full)?;
+        self.next_id = TableId(next);
+        self.tables
+.insert(id, TableInfo::new(id, name, schema, root_page));
+        self.by_name.insert(name.to_string(), id);
+        Ok(id)
         // @stage 03 solution end
     }
 
     /// Look a table up by name.
     pub fn table(&self, name: &str) -> Option<&TableInfo> {
         // @stage 03 solution begin
-            todo!("stage 03: read pages from disk, heap them, and record them in the catalog")
+        self.by_name.get(name).and_then(|id| self.tables.get(id))
         // @stage 03 solution end
     }
 
     /// Look a table up by id.
     pub fn table_by_id(&self, id: TableId) -> Option<&TableInfo> {
         // @stage 03 solution begin
-            todo!("stage 03: read pages from disk, heap them, and record them in the catalog")
+        self.tables.get(&id)
         // @stage 03 solution end
     }
 
     /// Every table, in id order.
     pub fn tables(&self) -> Vec<&TableInfo> {
         // @stage 03 solution begin
-            todo!("stage 03: read pages from disk, heap them, and record them in the catalog")
+        self.tables.values().collect()
         // @stage 03 solution end
     }
 
     /// Point a table's heap at a new first page.
     pub fn set_root_page(&mut self, table: TableId, root_page: PageId) -> Result<()> {
         // @stage 03 solution begin
-            todo!("stage 03: read pages from disk, heap them, and record them in the catalog")
+        let info = self.tables.get_mut(&table).ok_or(Error::NotFound)?;
+        info.root_page = root_page;
+        Ok(())
         // @stage 03 solution end
     }
 
@@ -211,7 +233,7 @@ impl Catalog {
 impl Default for Catalog {
     fn default() -> Self {
         // @stage 03 solution begin
-            todo!("stage 03: read pages from disk, heap them, and record them in the catalog")
+        Catalog::new()
         // @stage 03 solution end
     }
 }

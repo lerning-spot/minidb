@@ -45,28 +45,47 @@ impl Database {
     /// Open (or create) the database at `path`.
     pub fn open(path: &std::path::Path) -> Result<Self> {
         // @stage 03 solution begin
-            todo!("stage 03: read pages from disk, heap them, and record them in the catalog")
+        std::fs::create_dir_all(path)?;
+        let disk = Rc::new(DiskManager::open(&path.join("data.db"))?);
+        Ok(Database {
+            path: path.to_path_buf(),
+            disk,
+            pool: RefCell::new(None),
+            catalog: Rc::new(RefCell::new(Catalog::new())),
+            transactions: OnceCell::new(),
+            log: OnceCell::new(),
+        })
         // @stage 03 solution end
     }
 
     /// Create a table and return its id.
     pub fn create_table(&self, name: &str, schema: Schema) -> Result<TableId> {
         // @stage 03 solution begin
-            todo!("stage 03: read pages from disk, heap them, and record them in the catalog")
+        if self.catalog.borrow().table(name).is_some() {
+            return Err(crate::error::Error::Invalid(format!(
+                "table {name:?} already exists"
+            )));
+        }
+        let root_page = self.disk.allocate()?;
+        let page = SlottedPage::new();
+        self.disk.write_page(root_page, page.as_bytes())?;
+        self.catalog
+.borrow_mut()
+.create_table(name, schema, root_page)
         // @stage 03 solution end
     }
 
     /// The database's catalog.
     pub fn catalog(&self) -> &Rc<RefCell<Catalog>> {
         // @stage 03 solution begin
-            todo!("stage 03: read pages from disk, heap them, and record them in the catalog")
+        &self.catalog
         // @stage 03 solution end
     }
 
     /// Look a table up by name.
     pub fn table(&self, name: &str) -> Option<TableInfo> {
         // @stage 03 solution begin
-            todo!("stage 03: read pages from disk, heap them, and record them in the catalog")
+        self.catalog.borrow().table(name).cloned()
         // @stage 03 solution end
     }
 

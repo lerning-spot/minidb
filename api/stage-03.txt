@@ -1,0 +1,124 @@
+const minidb::storage::page::PAGE_HEADER_SIZE: usize = 24;
+const minidb::storage::page::PAGE_SIZE: usize = 4096;
+enum minidb::error::Error { Io(std::io::Error), Corrupt(String), NotFound, Full, Invalid(String), TypeMismatch { expected: String, found: String, }, DuplicateKey, Transaction(String), Deadlock(Vec<u64>), NotSupported(String) }
+enum minidb::types::DataType { Boolean, Integer, Real, Text }
+enum minidb::types::Value { Null, Boolean(bool), Integer(i64), Real(f64), Text(String) }
+impl From<std::io::Error> for minidb::error::Error
+impl minidb::storage::disk::PageSource for minidb::storage::disk::DiskManager
+impl std::default::Default for minidb::catalog::Catalog
+impl std::default::Default for minidb::storage::heap::AccessCtx
+impl std::default::Default for minidb::storage::heap::FreeSpaceMap
+impl std::default::Default for minidb::storage::page::SlottedPage
+impl std::error::Error for minidb::error::Error
+impl std::fmt::Display for minidb::error::Error
+impl std::iter::Iterator for minidb::storage::heap::HeapScan
+method minidb::catalog::Catalog::create_table(&mut self, name: &str, schema: Schema, root_page: PageId) -> Result<TableId>
+method minidb::catalog::Catalog::default() -> Self
+method minidb::catalog::Catalog::new() -> Self
+method minidb::catalog::Catalog::set_root_page(&mut self, table: TableId, root_page: PageId) -> Result<()>
+method minidb::catalog::Catalog::table(&self, name: &str) -> Option<&TableInfo>
+method minidb::catalog::Catalog::table_by_id(&self, id: TableId) -> Option<&TableInfo>
+method minidb::catalog::Catalog::tables(&self) -> Vec<&TableInfo>
+method minidb::catalog::TableId::new(value: u32) -> Self
+method minidb::catalog::TableId::value(self) -> u32
+method minidb::catalog::TableInfo::id(&self) -> TableId
+method minidb::catalog::TableInfo::name(&self) -> &str
+method minidb::catalog::TableInfo::new(id: TableId, name: &str, schema: Schema, root_page: PageId) -> Self
+method minidb::catalog::TableInfo::root_page(&self) -> PageId
+method minidb::catalog::TableInfo::schema(&self) -> &Schema
+method minidb::db::Database::catalog(&self) -> &Rc<RefCell<Catalog>>
+method minidb::db::Database::create_table(&self, name: &str, schema: Schema) -> Result<TableId>
+method minidb::db::Database::open(path: &std::path::Path) -> Result<Self>
+method minidb::db::Database::table(&self, name: &str) -> Option<TableInfo>
+method minidb::error::Error::fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result
+method minidb::error::Error::from(error: std::io::Error) -> Self
+method minidb::storage::disk::DiskManager::allocate(&self) -> Result<PageId>
+method minidb::storage::disk::DiskManager::open(path: &Path) -> Result<Self>
+method minidb::storage::disk::DiskManager::page_count(&self) -> Result<u32>
+method minidb::storage::disk::DiskManager::path(&self) -> &Path
+method minidb::storage::disk::DiskManager::read_page(&self, page_id: PageId) -> Result<[u8; PAGE_SIZE]>
+method minidb::storage::disk::DiskManager::sync(&self) -> Result<()>
+method minidb::storage::disk::DiskManager::write_page(&self, page_id: PageId, data: &[u8; PAGE_SIZE]) -> Result<()>
+method minidb::storage::disk::PageSource::allocate(&self) -> Result<PageId>
+method minidb::storage::disk::PageSource::page_count(&self) -> Result<u32>
+method minidb::storage::disk::PageSource::read_page(&self, page_id: PageId) -> Result<[u8; PAGE_SIZE]>
+method minidb::storage::disk::PageSource::write_page(&self, page_id: PageId, data: &[u8; PAGE_SIZE]) -> Result<()>
+method minidb::storage::heap::AccessCtx::default() -> Self
+method minidb::storage::heap::AccessCtx::new() -> Self
+method minidb::storage::heap::FreeSpaceMap::default() -> Self
+method minidb::storage::heap::FreeSpaceMap::free_space(&self, page_id: PageId) -> Option<usize>
+method minidb::storage::heap::FreeSpaceMap::new() -> Self
+method minidb::storage::heap::FreeSpaceMap::remove(&mut self, page_id: PageId)
+method minidb::storage::heap::FreeSpaceMap::update(&mut self, page_id: PageId, free: usize)
+method minidb::storage::heap::HeapFile::create(source: Rc<dyn PageSource>) -> Result<Self>
+method minidb::storage::heap::HeapFile::delete(&self, ctx: &AccessCtx, rid: RecordId) -> Result<bool>
+method minidb::storage::heap::HeapFile::first_page(&self) -> PageId
+method minidb::storage::heap::HeapFile::get(&self, ctx: &AccessCtx, rid: RecordId) -> Result<Vec<u8>>
+method minidb::storage::heap::HeapFile::insert(&self, ctx: &AccessCtx, tuple: &[u8]) -> Result<RecordId>
+method minidb::storage::heap::HeapFile::open(source: Rc<dyn PageSource>, first_page: PageId) -> Result<Self>
+method minidb::storage::heap::HeapFile::scan(&self, ctx: &AccessCtx) -> Result<HeapScan>
+method minidb::storage::heap::HeapScan::next(&mut self) -> Option<Self::Item>
+method minidb::storage::page::PageId::new(value: u32) -> Self
+method minidb::storage::page::PageId::value(self) -> u32
+method minidb::storage::page::RecordId::new(page: PageId, slot: SlotId) -> Self
+method minidb::storage::page::SlotId::new(value: u16) -> Self
+method minidb::storage::page::SlotId::value(self) -> u16
+method minidb::storage::page::SlottedPage::as_bytes(&self) -> &[u8; PAGE_SIZE]
+method minidb::storage::page::SlottedPage::as_bytes_mut(&mut self) -> &mut [u8; PAGE_SIZE]
+method minidb::storage::page::SlottedPage::compact(&mut self) -> Result<()>
+method minidb::storage::page::SlottedPage::default() -> Self
+method minidb::storage::page::SlottedPage::delete(&mut self, slot: SlotId) -> Result<bool>
+method minidb::storage::page::SlottedPage::free_space(&self) -> usize
+method minidb::storage::page::SlottedPage::from_bytes(bytes: [u8; PAGE_SIZE]) -> Self
+method minidb::storage::page::SlottedPage::get(&self, slot: SlotId) -> Result<&[u8]>
+method minidb::storage::page::SlottedPage::insert(&mut self, tuple: &[u8]) -> Result<SlotId>
+method minidb::storage::page::SlottedPage::live_count(&self) -> usize
+method minidb::storage::page::SlottedPage::new() -> Self
+method minidb::storage::page::SlottedPage::page_lsn(&self) -> u64
+method minidb::storage::page::SlottedPage::set_page_lsn(&mut self, lsn: u64)
+method minidb::tuple::Tuple::decode(schema: &Schema, bytes: &[u8]) -> Result<Tuple>
+method minidb::tuple::Tuple::encode(&self, schema: &Schema) -> Result<Vec<u8>>
+method minidb::tuple::Tuple::new(values: Vec<Value>) -> Self
+method minidb::types::Column::new(name: &str, data_type: DataType, nullable: bool) -> Self
+method minidb::types::DataType::fixed_width(self) -> Option<usize>
+method minidb::types::Schema::column(&self, name: &str) -> Option<usize>
+method minidb::types::Schema::is_empty(&self) -> bool
+method minidb::types::Schema::len(&self) -> usize
+method minidb::types::Schema::new(columns: Vec<Column>) -> Self
+method minidb::types::Value::data_type(&self) -> Option<DataType>
+method minidb::types::Value::is_null(&self) -> bool
+mod minidb::catalog
+mod minidb::db
+mod minidb::error
+mod minidb::storage
+mod minidb::storage::disk
+mod minidb::storage::heap
+mod minidb::storage::page
+mod minidb::tuple
+mod minidb::types
+struct minidb::catalog::Catalog
+struct minidb::catalog::TableId(u32)
+struct minidb::catalog::TableInfo
+struct minidb::db::Database
+struct minidb::storage::disk::DiskManager
+struct minidb::storage::heap::AccessCtx
+struct minidb::storage::heap::FreeSpaceMap { pages: BTreeMap<PageId, usize> }
+struct minidb::storage::heap::HeapFile
+struct minidb::storage::heap::HeapScan
+struct minidb::storage::page::PageId(u32)
+struct minidb::storage::page::RecordId { page: PageId, slot: SlotId }
+struct minidb::storage::page::SlotId(u16)
+struct minidb::storage::page::SlottedPage
+struct minidb::tuple::Tuple { values: Vec<Value> }
+struct minidb::types::Column { name: String, data_type: DataType, nullable: bool }
+struct minidb::types::Schema { columns: Vec<Column> }
+trait minidb::storage::disk::PageSource
+type minidb::error::Result<T> = std::result::Result<T, Error>;
+use catalog::{Catalog, TableId, TableInfo}
+use db::Database
+use error::{Error, Result}
+use storage::disk::{DiskManager, PageSource}
+use storage::heap::{AccessCtx, FreeSpaceMap, HeapFile}
+use storage::page::{PageId, RecordId, SlotId, SlottedPage, PAGE_SIZE}
+use tuple::Tuple
+use types::{Column, DataType, Schema, Value}
