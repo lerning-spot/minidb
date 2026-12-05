@@ -26,7 +26,13 @@ impl SeqScan {
     /// Scan `table`.
     pub fn new(table: TableId) -> Self {
         // @stage 09 solution begin
-            todo!("stage 09: open, pull and close operators as iterators")
+        SeqScan {
+            table,
+            heap: None,
+            scan: None,
+            schema: None,
+            done: false,
+        }
         // @stage 09 solution end
     }
 }
@@ -35,19 +41,54 @@ impl SeqScan {
 impl Executor for SeqScan {
     fn open(&mut self, ctx: &ExecCtx) -> Result<()> {
         // @stage 09 solution begin
-            todo!("stage 09: open, pull and close operators as iterators")
+        let info = ctx
+.catalog()
+.borrow()
+.table_by_id(self.table)
+.cloned()
+.ok_or(Error::NotFound)?;
+        let source: Rc<dyn PageSource> = ctx.pool().clone();
+        let heap = HeapFile::open(source, info.root_page())?;
+        self.scan = Some(heap.scan(ctx.access())?);
+        self.schema = Some(info.schema().clone());
+        self.heap = Some(heap);
+        self.done = false;
+        Ok(())
         // @stage 09 solution end
     }
 
     fn next(&mut self, ctx: &ExecCtx) -> Result<Option<Tuple>> {
         // @stage 09 solution begin
-            todo!("stage 09: open, pull and close operators as iterators")
+        let _ = ctx;
+        if self.done {
+            return Ok(None);
+        }
+        let schema = self.schema.as_ref().ok_or(Error::NotFound)?;
+        let Some(scan) = self.scan.as_mut() else {
+            return Ok(None);
+        };
+        match scan.next() {
+            Some(Ok((_, bytes))) => Ok(Some(Tuple::decode(schema, &bytes)?)),
+            Some(Err(error)) => {
+                self.done = true;
+                Err(error)
+            }
+            None => {
+                self.done = true;
+                Ok(None)
+            }
+        }
         // @stage 09 solution end
     }
 
     fn close(&mut self, ctx: &ExecCtx) -> Result<()> {
         // @stage 09 solution begin
-            todo!("stage 09: open, pull and close operators as iterators")
+        let _ = ctx;
+        self.scan = None;
+        self.heap = None;
+        self.schema = None;
+        self.done = true;
+        Ok(())
         // @stage 09 solution end
     }
 }

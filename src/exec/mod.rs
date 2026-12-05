@@ -49,28 +49,34 @@ impl ExecCtx {
     /// Build a context over a pool and a catalog.
     pub fn new(pool: Rc<BufferPool>, catalog: Rc<RefCell<Catalog>>) -> Self {
         // @stage 09 solution begin
-            todo!("stage 09: open, pull and close operators as iterators")
+        ExecCtx {
+            pool,
+            catalog,
+            access: AccessCtx::new(),
+            txn: None,
+            log: None,
+        }
         // @stage 09 solution end
     }
 
     /// The buffer pool.
     pub fn pool(&self) -> &Rc<BufferPool> {
         // @stage 09 solution begin
-            todo!("stage 09: open, pull and close operators as iterators")
+        &self.pool
         // @stage 09 solution end
     }
 
     /// The catalog.
     pub fn catalog(&self) -> &Rc<RefCell<Catalog>> {
         // @stage 09 solution begin
-            todo!("stage 09: open, pull and close operators as iterators")
+        &self.catalog
         // @stage 09 solution end
     }
 
     /// The heap access context: locks and versions hook in here.
     pub fn access(&self) -> &AccessCtx {
         // @stage 09 solution begin
-            todo!("stage 09: open, pull and close operators as iterators")
+        &self.access
         // @stage 09 solution end
     }
 

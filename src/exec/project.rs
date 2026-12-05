@@ -19,7 +19,11 @@ impl Project {
     /// Produce one output tuple per child tuple, with `schema` as its shape.
     pub fn new(child: Box<dyn Executor>, exprs: Vec<Expr>, schema: Schema) -> Self {
         // @stage 09 solution begin
-            todo!("stage 09: open, pull and close operators as iterators")
+        Project {
+            child,
+            exprs,
+            schema,
+        }
         // @stage 09 solution end
     }
 }
@@ -28,19 +32,26 @@ impl Project {
 impl Executor for Project {
     fn open(&mut self, ctx: &ExecCtx) -> Result<()> {
         // @stage 09 solution begin
-            todo!("stage 09: open, pull and close operators as iterators")
+        self.child.open(ctx)
         // @stage 09 solution end
     }
 
     fn next(&mut self, ctx: &ExecCtx) -> Result<Option<Tuple>> {
         // @stage 09 solution begin
-            todo!("stage 09: open, pull and close operators as iterators")
+        let Some(tuple) = self.child.next(ctx)? else {
+            return Ok(None);
+        };
+        let mut values = Vec::with_capacity(self.exprs.len());
+        for expr in &self.exprs {
+            values.push(expr.eval(&tuple, &self.schema)?);
+        }
+        Ok(Some(Tuple::new(values)))
         // @stage 09 solution end
     }
 
     fn close(&mut self, ctx: &ExecCtx) -> Result<()> {
         // @stage 09 solution begin
-            todo!("stage 09: open, pull and close operators as iterators")
+        self.child.close(ctx)
         // @stage 09 solution end
     }
 }

@@ -93,7 +93,24 @@ impl Database {
     /// Run a physical plan and collect its tuples.
     pub fn run(&self, plan: &PhysicalPlan) -> Result<Vec<Tuple>> {
         // @stage 09 solution begin
-            todo!("stage 09: open, pull and close operators as iterators")
+        let existing = self.pool.borrow().as_ref().map(Rc::clone);
+        let pool = match existing {
+            Some(pool) => pool,
+            None => {
+                let pool = Rc::new(BufferPool::new(self.disk.clone(), 64)?);
+                *self.pool.borrow_mut() = Some(Rc::clone(&pool));
+                pool
+            }
+        };
+        let ctx = ExecCtx::new(pool, Rc::clone(&self.catalog));
+        let mut executor = plan.execute(&ctx)?;
+        executor.open(&ctx)?;
+        let mut rows = Vec::new();
+        while let Some(tuple) = executor.next(&ctx)? {
+            rows.push(tuple);
+        }
+        executor.close(&ctx)?;
+        Ok(rows)
         // @stage 09 solution end
     }
 

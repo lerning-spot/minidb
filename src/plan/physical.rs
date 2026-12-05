@@ -124,7 +124,101 @@ impl PhysicalPlan {
     /// Build the executor tree for this plan.
     pub fn execute(&self, ctx: &ExecCtx) -> Result<Box<dyn Executor>> {
         // @stage 09 solution begin
-            todo!("stage 09: open, pull and close operators as iterators")
+        let executor: Box<dyn Executor> = match self {
+            PhysicalPlan::SeqScan { table } => {
+                if ctx.catalog().borrow().table_by_id(*table).is_none() {
+                    return Err(Error::NotFound);
+                }
+                Box::new(SeqScan::new(*table))
+            }
+            PhysicalPlan::IndexScan {
+                table,
+                index,
+                start,
+                end,
+            } => {
+                if ctx.catalog().borrow().table_by_id(*table).is_none() {
+                    return Err(Error::NotFound);
+                }
+                Box::new(IndexScan::new(*table, index, start.clone(), end.clone()))
+            }
+            PhysicalPlan::Filter { input, predicate } => {
+                Box::new(Filter::new(input.execute(ctx)?, predicate.clone()))
+            }
+            PhysicalPlan::Project {
+                input,
+                exprs,
+                schema,
+            } => Box::new(Project::new(
+                input.execute(ctx)?,
+                exprs.clone(),
+                schema.clone(),
+            )),
+            PhysicalPlan::Sort {
+                input,
+                keys,
+                buffer_pages,
+            } => Box::new(ExternalSort::new(
+                input.execute(ctx)?,
+                keys.clone(),
+                *buffer_pages,
+            )),
+            PhysicalPlan::Aggregate {
+                input,
+                group_by,
+                aggregates,
+            } => Box::new(HashAggregate::new(
+                input.execute(ctx)?,
+                group_by.clone(),
+                aggregates.clone(),
+            )),
+            PhysicalPlan::Join {
+                left,
+                right,
+                kind,
+                left_key,
+                right_key,
+                predicate,
+            } => match kind {
+                JoinKind::NestedLoop => Box::new(NestedLoopJoin::new(
+                    left.execute(ctx)?,
+                    right.execute(ctx)?,
+                    predicate.clone(),
+                )),
+                JoinKind::BlockNestedLoop => Box::new(BlockNestedLoopJoin::new(
+                    left.execute(ctx)?,
+                    right.execute(ctx)?,
+                    predicate.clone(),
+                    1,
+                )),
+                JoinKind::Hash => Box::new(HashJoin::new(
+                    left.execute(ctx)?,
+                    right.execute(ctx)?,
+                    *left_key,
+                    *right_key,
+                    predicate.clone(),
+                )),
+                JoinKind::SortMerge => Box::new(SortMergeJoin::new(
+                    left.execute(ctx)?,
+                    right.execute(ctx)?,
+                    *left_key,
+                    *right_key,
+                )),
+                JoinKind::IndexNestedLoop => {
+                    return Err(Error::NotSupported(
+                        "an index nested-loop plan needs the index handle: build the operator directly"
+.to_string(),
+                    ));
+                }
+            },
+            PhysicalPlan::Insert { table, input } => {
+                Box::new(Insert::new(*table, input.execute(ctx)?))
+            }
+            PhysicalPlan::Delete { table, input } => {
+                Box::new(Delete::new(*table, input.execute(ctx)?))
+            }
+        };
+        Ok(executor)
         // @stage 09 solution end
     }
 }

@@ -62,7 +62,33 @@ impl Expr {
     /// Evaluate the expression against one tuple.
     pub fn eval(&self, tuple: &Tuple, schema: &Schema) -> Result<Value> {
         // @stage 09 solution begin
-            todo!("stage 09: open, pull and close operators as iterators")
+        match self {
+            Expr::Column(index) => {
+                if *index >= tuple.values.len() {
+                    return Err(crate::error::Error::Invalid(format!(
+                        "column {index} is outside a tuple of {} values",
+                        tuple.values.len()
+                    )));
+                }
+                let _ = schema;
+                Ok(tuple.values[*index].clone())
+            }
+            Expr::Literal(value) => Ok(value.clone()),
+            Expr::IsNull(inner) => Ok(Value::Boolean(inner.eval(tuple, schema)?.is_null())),
+            Expr::Not(inner) => match inner.eval(tuple, schema)? {
+                Value::Null => Ok(Value::Null),
+                Value::Boolean(value) => Ok(Value::Boolean(!value)),
+                other => Err(crate::error::Error::TypeMismatch {
+                    expected: "Boolean".to_string(),
+                    found: format!("{other:?}"),
+                }),
+            },
+            Expr::Binary { left, op, right } => {
+                let left = left.eval(tuple, schema)?;
+                let right = right.eval(tuple, schema)?;
+                eval_binary(&left, *op, &right)
+            }
+        }
         // @stage 09 solution end
     }
 }
